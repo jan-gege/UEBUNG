@@ -1,57 +1,62 @@
 # Dehnübung (Stottertherapie): Übergabe für einen neuen Claude-Chat
 
-Stand: 27.11.2026, Version mit „Luft-Check“ und Übungsprotokoll.
+> Übergangsweise liegt der Quellcode auch hier unter `quellcode/` (statt `stottertherapie/quellcode/`), bis das private Repo `jan-gege/dehnuebung` erreichbar ist.
+
+Stand: 28.11.2026: Luft-Check, Einatmen-Erkennung, Übungsprotokoll, Testmodus für Logopäden-Aufnahmen, Home-Bildschirm-App.
 
 ## 1. Worum es geht
 
 - Eine einfache Übungsseite fürs Handy zum **Prolongieren (Dehnen)** nach Kasseler Stottertherapie bzw. Fluency Shaping: weicher Stimmeinsatz, erste Silbe gedehnt, gleichmäßig anschwellen, Rest des Wortes normal.
-- Eigenständiges Projekt mit eigenem Repo.
 - Alles läuft **nur im Browser**: Web Audio, keine Server-Logik, kein Login, keine Cloud, keine Spracherkennung, keine KI-API.
 - **Live-Seite:** https://jan-gege.github.io/UEBUNG/
 
-## 2. Repo und Veröffentlichen
+## 2. Repos und Veröffentlichen
 
-- Alles liegt im Repo `jan-gege/UEBUNG` (öffentlich, GitHub Pages aus `main`, Root). Nichts davon gehört in andere Repos.
-- `index.html` im Root ist die fertige Seite; `quellcode/` enthält Build-System, Analyse-Kern und Tests; `.nojekyll` verhindert, dass GitHub Pages Dateien umwandelt.
+| Repo | Inhalt |
+|---|---|
+| `jan-gege/dehnuebung` (privat) | Arbeits-Repo: Ordner `stottertherapie/` mit fertiger Seite, Icons, Manifest, `UEBERGABE.md` und `quellcode/` |
+| `jan-gege/UEBUNG` (öffentlich, GitHub Pages aus `main`, Root) | nur die fertige Seite: `index.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `.nojekyll` |
 
-So wird veröffentlicht:
+So wird veröffentlicht (macht Claude selbst, ist freigegeben):
 
-1. `python3 quellcode/build/build.py` schreibt `index.html` im Root.
-2. Committen und auf `main` pushen. GitHub Pages ist nach ca. 1–2 Minuten aktuell.
+1. In `dehnuebung`: `python3 stottertherapie/quellcode/build/build.py` (schreibt `stottertherapie/index.html`). Nur bei Icon-Änderungen auch `python3 stottertherapie/quellcode/build/mkicons.py`.
+2. In `dehnuebung` committen und pushen (Branch `main`).
+3. Die Dateien `index.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` aus `stottertherapie/` in den Root von `UEBUNG` kopieren, auf `main` committen und pushen. GitHub Pages ist nach ca. 1–2 Minuten aktuell.
 
-Fehlt das Repo in einer neuen Cloud-Session: mit `add_repo` (owner `jan-gege`, repo `UEBUNG`, access `push`) anhängen und klonen.
+In einer neuen Cloud-Session beide Repos mit `add_repo` (access `push`) anhängen und klonen. Sagt `add_repo` „no access“, muss der Repo-Inhaber die Claude-GitHub-App für das Repo freischalten (github.com/apps/claude → Konfigurieren → Repository auswählen).
 
-**Nie hochladen:** die CD-Tonaufnahmen des Logopäden (siehe Abschnitt 9), das Repo ist öffentlich. Im Code stehen nur daraus abgeleitete Zahlen.
-
-## 3. Arbeitsweise
-
-- Grenzwerte immer als **Variablen oben im Code**.
-- Getestet wird hauptsächlich auf dem iPhone (Safari).
+**Nie veröffentlichen:** die CD-Tonaufnahmen des Logopäden (siehe Abschnitt 9), auch nicht im privaten Repo. Im Code stehen nur daraus abgeleitete Zahlen.
 
 ## 4. Dateien
 
 ```
-UEBUNG/
-  index.html                  fertige Seite (eine Datei, ca. 95 KB, ohne externe Abhängigkeiten)
+stottertherapie/
+  index.html                  fertige Seite (eine Datei, ca. 112 KB, ohne externe Abhängigkeiten)
+  manifest.webmanifest, apple-touch-icon.png, icon-192.png, icon-512.png   Home-Bildschirm-App (aus mkicons.py)
   UEBERGABE.md                diese Datei
   quellcode/
     build/template2.html      Oberfläche: HTML, CSS, Konstanten, UI-Code; Platzhalter /*CORE*/ und /*REFWORDS*/
     build/refwords.json       Referenzwerte pro CD-Wort (erzeugt von t/genref.js)
-    build/build.py            setzt template2.html + core2.js + refwords.json zusammen → ../../index.html (Root)
+    build/build.py            setzt template2.html + core2.js + refwords.json zusammen → ../../index.html
+    build/mkicons.py          zeichnet die Icons (Pillow) und schreibt manifest.webmanifest nach ../../
     t/core2.js                Analyse-Kern (zwischen "// ==== CORE START" und "// ==== CORE END")
     t/setdef.js               SETTINGS/LIMITS für Node-Tests (muss zu den Werten im Template passen!)
-    t/ref.js                  lädt core2.js in Node und die CD-Audios (silben.f32/antwort.f32, NICHT im Repo) + segs.json
+    t/ref.js                  lädt core2.js in Node (inkl. wordPhones) und die CD-Audios (silben.f32/antwort.f32, NICHT im Repo) + segs.json
     t/segs.json               Zeitabschnitte (Start/Ende in s) der einzelnen Beispiele auf den zwei CD-Tracks
-    t/genref.js               misst die CD-Beispiele → refwords.json
-    t/refpass.js              alle 15 CD-Beispiele müssen „gut“ ergeben
+    t/genref.js               misst die CD-Beispiele → ../build/refwords.json
+    t/refpass.js              alle 15 CD-Beispiele müssen „gut“ ergeben (Luft-Check wie in der Seite aus dem ersten Laut)
+    t/inhaletest.js           Einatmen vs. Luft: künstliche Fälle mit/ohne Pegeleinbruch bzw. Pause
     t/scen.js, t/synth.js     Szenarien bzw. künstliche Stimmen mit eingebauten Fehlern
-    t/airtest.js, t/mkair.js  Luft-vor-dem-Laut-Tests (künstlich) bzw. syn_air.wav für den Browser-Test
+    t/airtest.js              Luft-vor-dem-Laut-Tests (künstlich)
+    t/mkair.js                syn_air.wav, syn_inhale.wav, syn_hard.wav für die Browser-Tests
     t/mkwav.js                künstliche Test-WAVs (syn_good/jump/break)
     t/mktestset.js            baut t/testset/ (29 WAVs aus den CD-Audios, NICHT im Repo)
     t/e2e9.js                 Playwright: mehrere Runden inkl. automatischem Start
     t/e2e10.js                Playwright: Rückmeldung, Messwerte, Screenshot
-    t/e2e11.js                Playwright: Luft-Check, Protokoll, Markieren, ZIP-Export (braucht HTTP-Server auf Port 8765)
-    t/e2etest.js              Playwright: Testmodus mit t/testset/ (zuletzt 29/29)
+    t/e2e11.js                Playwright: Luft-Check, Protokoll, Markieren, ZIP-Export
+    t/e2e12.js                Playwright: Testmodus (Mikrofon, Upload von t/testset/ + syn_*.wav, Fehlerarten, Vorschlag, CSV)
+    t/e2e13.js                Playwright (iPhone 13): Home-Bildschirm-Hinweis, Manifest/Icons, Export-Warnung, „normal“ nur 1 Fehler
+    t/.gitignore              *.f32, *.wav, *.png, *.zip, *.csv, testset
 ```
 
 **Wichtig:** Die Analyse-Funktionen gibt es nur einmal, in `core2.js`. `build.py` kopiert sie in die Seite und entfernt dabei nur die alte Funktion `spectrogram`. SETTINGS und LIMITS stehen doppelt: im Template (zählt für die Seite) und in `setdef.js` (zählt für die Node-Tests). Bei Änderungen beide anpassen.
@@ -63,13 +68,15 @@ UEBUNG/
 3. `LIMITS` (Stufe „streng“, Standard), `LIMITS_NORMAL` (nachsichtiger, überschreibt einzelne Werte), `applyStrictness(mode)`.
 4. `SETTINGS`: Messung, Aufnahme, Protokoll.
 5. Analyse-Kern aus `core2.js`.
-6. Oberfläche: Bildschirme `screenMain`, `screenFb`, `screenSet`, `screenTest`, `screenLog`, umgeschaltet mit `show(name)`.
+6. Oberfläche: Bildschirme `screenMain`, `screenFb`, `screenSet`, `screenTest`, `screenLog`, umgeschaltet mit `show(name)`. Reihenfolge im UI-Code: Wörter, Aufnahme, Auswertung, Rückmeldung, Zuordnung/Graph, Übungsprotokoll (DB-Helfer, WAV, ZIP), Testmodus, Einstellungen, Start.
 
 ### Ablauf für den Nutzer
 
 - **Hauptseite:** ein zufälliges Wort. Darüber die Chips „Silben“ (zeigt Silben, erste Silbe blau), „Luft-Check“ (pro Wort) und ⚙. Unten der große Knopf „● Sprechen“.
 - Nur der **allererste** Versuch braucht einen Tipp auf „Sprechen“. „Nochmal versuchen“, „Noch einmal“, „Nächstes Wort“ und „Überspringen“ starten die Aufnahme sofort.
 - **Rückmeldeseite:** Stufe **Gut ✓ / Fast / Nochmal** mit Titel des wichtigsten Fehlers, einem konkreten Hinweis samt Stelle im Wort, dem Graph und der Messwertzeile („Start … · Dehnung … · Anstieg … ms · Luft … s“), dazu „☆ Für Logopäde“. Es geht nie automatisch weiter.
+- **Strenge „normal“:** nur der wichtigste Fehler (Text und Markierung im Graph). „Außerdem: …“ mit 2 weiteren Fehlern gibt es nur in „streng“.
+- **iPhone in Safari (nicht als App):** einmalig ein Hinweis „Zum Home-Bildschirm“ (`#a2hs`, Merker `dehn_a2hs`).
 
 ## 6. Aufnahme (startRecording / finishRecording)
 
@@ -82,6 +89,7 @@ UEBUNG/
   - `listen`: Stimme, sobald 150 ms lang mehr als `REC_VOICE_DB` = 10 dB über dem Grundrauschen.
   - `speak`: Stopp nach `REC_SILENCE_MS` = 1200 ms Stille (unter Grundrauschen + `REC_SILENCE_DB` = 9 dB), wenn insgesamt mindestens `REC_MIN_VOICE_MS` = 500 ms Stimme da war, sonst zurück zu `listen`. Kurze Geräusche setzen den Stille-Zähler nur teilweise zurück (`silenceMs − 3·dt`). Spätestens nach `REC_MAX_SPEAK_MS` = 8000 ms ist Schluss. Antippen beendet sofort.
 - Danach Resampling auf 22050 Hz (`ANALYSIS_SR`) mit OfflineAudioContext, dann `evaluateRecording`, `showResult` und `logSave`.
+- **Zwei Bedienstellen:** `RU` ist `UI_MAIN` (Knopf `#rec`, `#status`, `#meter`) oder `UI_TEST` (Knopf `#testRec`, `#testStatus`, `#testMeter`). `show()` schaltet um und bricht dabei eine laufende Aufnahme ab. `rec.mode === 'test'` heißt: nur speichern (`testFromRecording`), nicht bewerten. Klick-Logik in `recClick()`.
 
 ## 7. Auswertung
 
@@ -117,8 +125,10 @@ UEBUNG/
   1. Sichere Stimme suchen: ab iOn − 0,8 s der erste Rahmen, der 30 ms am Stück stimmhaft und ≥ Rauschen + 8 dB ist.
   2. Von dort zurückgehen, solange eine zweite Stimmhaftigkeits-Prüfung schon ab Rauschen + `AIR_NOISE_DB` = 5 dB Tonhöhe findet (Lücken bis 2 Rahmen). Ergebnis ist `tVoice`, der leise Beginn der Stimme; so zählt ein sehr weicher, leiser Einsatz nicht als Luft.
   3. Von `tVoice` weiter zurückgehen, solange der Pegel (25 ms geglättet) ≥ Rauschen + 5 dB ist (Einbrüche bis 3 Rahmen). Ergebnis ist `tAir`.
-  4. `airDur = tVoice − tAir`. Ein Einatmen mit Pause davor zählt nicht.
-- **Rückgabe:** zusätzlich `feat` (für die Laut-Zuordnung), `A`/`Amax`/`t0`/`dt`/`n` (Kurve), `tOn`/`tOff`/`tSlowEnd`, `breaks`.
+  4. **Einatmen statt Luft (neu):** Liegt im Rauschen in den letzten `INHALE_DIP_WINDOW_SEC` = 0,3 s vor der Stimme ein Pegeleinbruch von mindestens `INHALE_DIP_DB` = 6 dB gegenüber dem Median davor (über 3 Rahmen geglättet), ist das Rauschen davor Einatmen: `inhaleDur`, `tInhale`. Die Luft zählt dann erst ab dem Einbruch. Physikalische Idee: Beim Wechsel von Ein- zu Ausatmen stoppt der Luftstrom kurz.
+  5. **Einatmen mit Pause:** Endet ein Rauschen ohne Tonhöhe (stimmhaft < 30 %), mindestens `INHALE_MIN_SEC` = 0,15 s lang, höchstens `INHALE_GAP_MAX_SEC` = 0,5 s vor Luft/Stimme, gilt es ebenfalls als Einatmen.
+  6. `airDur = tVoice − tAir`.
+- **Rückgabe:** zusätzlich `airDur, tVoice, tAir, inhaleDur, tInhale`, `feat` (für die Laut-Zuordnung), `A`/`Amax`/`t0`/`dt`/`n` (Kurve), `tOn`/`tOff`/`tSlowEnd`, `breaks`.
 
 ### judge(t, word, L): Regeln
 
@@ -139,10 +149,11 @@ UEBUNG/
 | `air` | Tonhöhe sackt ab, drift < −5,5 Halbtöne („Luft wird knapp“) | minor |
 | `voicebreak` | breakMax > 0,2 s | major |
 | `rough` | rough > 0,8 dB | minor |
-| `airstart` (neu) | nur wenn `word.airCheck`: airDur > max(`AIR_MIN_SEC` 0,25; Vorlage + `AIR_EXTRA_SEC` 0,15). Vorlage = `ref.air`, sonst `AIR_REF_DEFAULT_SEC` 0,05. Text: „Luft vor dem Laut, Stimme früher einsetzen (x s Luft vor der Stimme, Vorlage y s).“ | minor |
+| `inhale` (neu) | nur wenn `word.airCheck` und `INHALE_HINT` (in „normal“ aus): inhaleDur ≥ `INHALE_HINT_MIN_SEC` 0,2 s. Text: „Einatmen hörbar (x s). Ruhig und leise einatmen, dann weich einsetzen.“ Nur bei Wörtern mit Luft-Check, weil sonst das Rauschen eines stimmlosen Anfangs (t, s, sch) als Einatmen zählt (Tra/Troll). | minor |
+| `airstart` | nur wenn `word.airCheck`: airDur > max(`AIR_MIN_SEC` 0,25; Vorlage + `AIR_EXTRA_SEC` 0,15). Vorlage = `ref.air`, sonst `AIR_REF_DEFAULT_SEC` 0,05. Text: „Luft vor dem Laut, Stimme früher einsetzen (x s Luft vor der Stimme, Vorlage y s).“ | minor |
 
 - **Stufe:** keine Fehler = `gut`; mindestens ein major = `nochmal`; sonst `fast`. Fehler werden nach Schwere sortiert.
-- **„Normal“** ändert unter anderem: SLOW_MIN 0,8, SLOW_MAX 5,0, START_HARD_DB 7, SLOPE_MIN null, Tonhöhe lockerer, AIR_MIN_SEC 0,35, AIR_EXTRA_SEC 0,25.
+- **„Normal“** ändert unter anderem: SLOW_MIN 0,8, SLOW_MAX 5,0, START_HARD_DB 7, SLOPE_MIN null, Tonhöhe lockerer, AIR_MIN_SEC 0,35, AIR_EXTRA_SEC 0,25, INHALE_HINT false.
 - Die Kommentare im Template nennen zu jedem Grenzwert die CD-Messwerte in eckigen Klammern.
 
 ## 8. Rückmeldung (showResult)
@@ -157,7 +168,7 @@ UEBUNG/
   - Blau: eigene Lautstärkekurve.
   - Grün gefüllt: Zielkurve aus `targetCurve`. Sie beginnt leise und steigt mit `ref.slope` (begrenzt auf 3–8, sonst 5 dB/s) bis zur Zieldauer an, dann folgt ein kurzer Abfall.
   - Senkrechte Linien „Start“ und „Ende Dehnung“ (Ende nur bei slowDur ≥ 0,3 s); die Achse beginnt bei 0 s am Anfang des Ausschnitts.
-  - Bei `airstart`-Fehler ein orange gefülltes Feld „Luft“ von `tAir` bis `tVoice`.
+  - Bei `airstart`-Fehler ein orange gefülltes Feld „Luft“ von `tAir` bis `tVoice`, bei `inhale` ein graues Feld „Einatmen“.
   - Darunter die Laut-/Silbenzeile, Fehlerblöcke orange.
 
 ## 9. CD-Referenz (Logopäden-Aufnahmen)
@@ -174,14 +185,14 @@ UEBUNG/
 - Eigene Wahl in `localStorage['dehn_air']` = `{"Wort": true|false}`. Entspricht die Wahl dem Standard, wird der Eintrag gelöscht.
 - Chip „Luft-Check ✓“ = an. Die Messwertzeile zeigt „Luft x s“ nur, wenn der Check an ist.
 
-## 11. Übungsprotokoll (neu)
+## 11. Übungsprotokoll
 
-- **Speicherung:** IndexedDB, Datenbank `dehnuebung` (Version 1), Store `tries`, keyPath `id` (autoIncrement), Index `ts`.
+- **Speicherung:** IndexedDB, Datenbank `dehnuebung` (Version 2), Store `tries` (keyPath `id`, autoIncrement, Index `ts`) und Store `tests` (Testmodus). Helfer `tx(mode, fn, store = 'tries')`.
 - **Ein Datensatz:**
   ```js
   { ts, word: 'Ber|lin', level: 'gut'|'fast'|'nochmal', hint: 'Titel', text: 'alle Fehlertexte mit |',
     values: { start, slow, rise, air, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
-    forTherapist: false, wav: ArrayBuffer }
+    forTherapist: false, exportedAt?: Zeitstempel, wav: ArrayBuffer }
   ```
 - **Audio:** `wav` ist eine WAV-Datei mit 16 Bit, mono, 22050 Hz, Wortausschnitt mit Spitze auf 0,9 normiert (`wavBytes`). Bewusst ein ArrayBuffer statt Blob, weil das in Safari zuverlässiger ist.
 - **Wann gespeichert wird:** jeder Live-Versuch in `finishRecording` über `logSave`. Testmodus-Dateien werden nicht gespeichert.
@@ -194,33 +205,74 @@ UEBUNG/
   - `aufnahmen/NNN_JJJJ-MM-TT_hh-mm-ss_Wort.wav` (Umlaute → ae/oe/ue/ss)
   - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Strenge
 - **Herunterladen und Teilen:** Nach „Markierte als ZIP exportieren“ erscheinen ein echter Link „ZIP speichern“ (`<a download>`, damit iOS den Tipp als Nutzeraktion zählt) und, falls `navigator.canShare({files})`, ein Knopf „Teilen …“ (`navigator.share`). Dateiname: `Dehnuebung_Logopaede_JJJJ-MM-TT.zip`.
-- **iPhone-Hinweis:** Safari löscht Daten von Webseiten nach 7 Tagen ohne Nutzung (WebKit-Regel, wahrscheinlich). Als Home-Bildschirm-App ist die Seite davon ausgenommen.
+- **Export merken:** Tipp auf „ZIP speichern“ oder erfolgreiches Teilen setzt `exportedAt` bei allen exportierten Versuchen (`markExported`).
+- **Warnung im Protokoll (`#logWarn`):** markierte Versuche ohne `exportedAt`, älter als `LOG_EXPORT_WARN_DAYS` = 5 Tage.
 
-## 12. Testmodus (⚙ → Testmodus)
+## 12. Testmodus (⚙ → Testmodus), für echte Logopäden-Aufnahmen
 
-- Aufnahmen hochladen (`decodeToMono`). Das Wort wird aus dem Dateinamen geraten (`guessWord`) und ist änderbar.
-- Jede Aufnahme als korrekt oder fehlerhaft markieren, dann „Auswerten“.
-- Zählt: korrekt = „gut“, fehlerhaft = „nicht gut“. Zeigt richtig erkannt x von n, getrennt nach beiden Gruppen.
+- **Aufnahmen:** per Mikrofon (Wort ins Feld `#testWord`, dann „● Aufnehmen“; gleiche Selbst-Stopp-Logik wie beim Üben) oder als Dateien hochladen (`decodeToMono`). Beides wird als WAV (22050 Hz) im IndexedDB-Store `tests` gespeichert: `{id, ts, name, word, label, wav}`. Bleibt nach dem Neuladen erhalten. ▶ abspielen, ✕ löschen, „Alle löschen“.
+- **Wort aus dem Dateinamen** (`guessWord`): ab dem ersten großgeschriebenen Teil, `_` als Silbengrenze, z. B. `fehler_ganzeswort_Ber_lin.wav` → `Ber|lin`. Änderbar.
+- **Fehlerart pro Aufnahme** (`TEST_TYPES`) und was als „erkannt“ zählt:
+
+| Fehlerart | erkannt, wenn |
+|---|---|
+| korrekt | Stufe „gut“ |
+| Luft vor dem Laut | Meldung `airstart` |
+| harter Einsatz | `hard` |
+| zu kurz | `fast` oder `short` |
+| ganzes Wort gedehnt | `whole` oder `rest` |
+| Einatmen hörbar | `inhale` |
+| sonstiges | irgendein Fehler (nicht „gut“) |
+
+- **„Auswerten“:** Jede Aufnahme läuft durch `evaluateRecording` (mit aktueller Strenge und Luft-Check-Einstellung des Wortes). Pro Aufnahme steht „✓ erkannt / ✗ nicht erkannt · Seite meldet: …“.
+  - Zusammenfassung: korrekte als „Gut“, Fehler genau erkannt, Fehler zumindest „nicht gut“.
+  - Tabelle pro Fehlerart: erkannt x von n und was stattdessen gemeldet wurde (mit Anzahl).
+- **Grenzwert-Vorschlag (nur Anzeige, `suggestLimits`):** Für jeden Wert einzeln (die anderen bleiben gleich) wird ein Raster durchprobiert, jeweils mit `judge(t, word, LIMITS-Kopie)` auf den gespeicherten Messungen:
+  - Dehnungsbereich: SLOW_MIN 0,5–1,6 s (Schritt 0,1) × SLOW_MAX 2,0–6,0 s (Schritt 0,25)
+  - START_HARD_DB: 1–12 dB (Schritt 0,5)
+  - AIR_MIN_SEC: 0,1–0,8 s (Schritt 0,05)
+
+  Bewertet wird zuerst nach „alle korrekten gut“, dann „möglichst viele fehlerhafte nicht gut“, dann „genaue Fehlerart“; bei Gleichstand gewinnt der Wert, der am nächsten am jetzigen liegt. Erst ab mindestens einer korrekten und einer fehlerhaften Aufnahme. Wird nie automatisch übernommen. Bei wenigen Aufnahmen kann der Vorschlag überangepasst sein.
+- **CSV-Export** (`#testCsv` → Link „CSV speichern“): UTF-8 mit BOM, `;` als Trenner, Dezimalkomma. Spalten: Nr; Name; Datum; Wort; Fehlerart (Soll); Seite: Ergebnis; Erkannt; Gemeldete Fehler; Start; Dehnung; Anstieg (ms); Luft; Einatmen; Luft-Check; Lautstärke Anfang; Lautstärke-Anstieg; Strenge. Darunter die Vorschlagstabelle.
+
+## 12b. Home-Bildschirm-App (iPhone-Datenverlust)
+
+- Im `<head>`: `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `apple-mobile-web-app-title`, `apple-mobile-web-app-status-bar-style`, `<link rel="manifest">`, `apple-touch-icon` (180 px), Icon 192 px.
+- `manifest.webmanifest`: `display: standalone`, `start_url ./`, Icons 192/512.
+- Hinweis `#a2hs` einmalig, nur auf iPhone/iPad, wenn weder `navigator.standalone` noch `display-mode: standalone`.
+- **Hintergrund (wahrscheinlich, nicht selbst nachgeprüft):** Safari löscht Daten von Webseiten nach 7 Tagen ohne Nutzung. Home-Bildschirm-Apps sind ausgenommen, haben aber einen eigenen Speicher, getrennt von Safari. Darum vor dem Umstieg in Safari markierte Versuche exportieren.
 
 ## 13. localStorage-Schlüssel
 
-`dehn_words` (eigene Wortliste), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort).
+`dehn_words` (eigene Wortliste), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort), `dehn_a2hs` (Home-Bildschirm-Hinweis schon gezeigt).
 
 ## 14. Tests ausführen
 
 ```bash
-cd quellcode/t
-node refpass.js      # braucht silben.f32/antwort.f32 → „15 von 15“
-node synth.js; node airtest.js; node scen.js
-node mkwav.js; node mkair.js
-node e2e9.js m_milch Milch 4      # bzw. syn_good Mut 4; die WAV muss im Ordner liegen
-(cd ../.. && python3 -m http.server 8765 &) ; node e2e11.js syn_air Mut
-node mktestset.js && node e2etest.js   # braucht CD-Audios
+cd stottertherapie/quellcode/t
+# CD-Audios (silben.f32, antwort.f32) und t/testset/ sind nicht im Repo, siehe Abschnitt 9
+node refpass.js                    # „15 von 15“
+node synth.js; node airtest.js; node inhaletest.js; node scen.js
+node mkwav.js; node mkair.js       # erzeugt syn_*.wav
+node e2e9.js syn_good Mut 3        # mehrere Runden, automatischer Start
+(cd ../.. && python3 -m http.server 8765 &)   # Server im Ordner stottertherapie/ (IndexedDB braucht http)
+node e2e11.js syn_air Mut          # Luft-Check, Protokoll, ZIP
+node mktestset.js && node e2e12.js # Testmodus
+node e2e13.js                      # Home-Bildschirm, Export-Warnung, „normal“
 ```
 
 - Playwright und Chromium sind in der Cloud-Umgebung vorinstalliert. Die Mikrofon-Simulation läuft über `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=DATEI.wav`.
-- Für IndexedDB-Tests (`e2e11`) per HTTP laden, nicht über file://.
-- **Letzte Ergebnisse:** refpass 15/15, Testmodus 29/29, synth S1–S6 wie erwartet. airtest: 0,3 s und mehr Luft gibt einen Hinweis; ohne Luft, bei sehr weichem Einsatz und bei Einatmen mit Pause kein Hinweis. e2e11: Speichern, Markieren und ZIP gültig (Python `zipfile.testzip`), CSV korrekt.
+- **Letzte Ergebnisse (28.11.2026):**
+  - refpass 15/15, synth S1–S6 wie erwartet.
+  - Testmodus (e2e12, 15 korrekte und 17 fehlerhafte Aufnahmen): korrekte 15/15 „Gut“, Fehler 17/17 genau erkannt. Der Grenzwert-Vorschlag ändert sich wie erwartet, wenn man absichtlich schlechte Werte setzt.
+  - e2e13 alles wie erwartet.
+- **inhaletest, 12 Durchläufe mit Zufallsrauschen:**
+  - Einatmen mit Einbruch 60 ms/−10 dB: 12/12 als Einatmen.
+  - Einbruch 40 ms/−6 dB: 10/12.
+  - Einbruch −4 dB oder gar keiner: 0/12, wird als Luft gemeldet.
+  - Einatmen mit 0,15 s Pause: 12/12.
+  - Echte Luft direkt in die Stimme: 12/12 als Luft.
+  - Luft mit kleinem Einbruch (−5 dB): 4/12 fälschlich als Einatmen.
 
 ## 15. Entscheidungen und bewusst Weggelassenes
 
@@ -232,5 +284,6 @@ node mktestset.js && node e2etest.js   # braucht CD-Audios
 
 - Keine echte Worterkennung; Grenzen zwischen Vokal, l, r, m, n sind unsicher.
 - Lautes, gleichmäßiges Hintergrundgeräusch lässt sich nicht herausfiltern.
-- Auf dem echten iPhone nur vom Nutzer selbst getestet. Der Luft-Check und das Protokoll sind bisher nur im Browser mit künstlichen Aufnahmen getestet. Offen ist, ob hörbares Einatmen direkt vor dem Wort fälschlich als Luft zählt.
+- Auf dem echten iPhone nur vom Nutzer selbst getestet. Luft-Check, Einatmen, Protokoll, Testmodus und Home-Bildschirm sind nur im Browser mit künstlichen Aufnahmen getestet.
+- **Einatmen vs. Luft ist nur teilweise lösbar:** zuverlässig nur, wenn vor der Stimme ein deutlicher Pegeleinbruch (≥ ca. 8–10 dB) oder eine Pause liegt. Geht das Einatmen ohne Einbruch direkt in die Stimme über, wird es als Luft gemeldet. Ein Spektral-Kriterium („Einatmen ist tiefer“) ist bewusst nicht eingebaut: Es wäre nur an selbst gebauten Daten geprüft. Erst mit echten Aufnahmen (Testmodus, Fehlerart „Einatmen hörbar“) entscheiden.
 - ScriptProcessorNode ist veraltet, funktioniert aber in Safari und Chrome. AudioWorklet wäre die Alternative.

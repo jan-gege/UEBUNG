@@ -206,7 +206,7 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
     }
   }
   // Luft vor dem Laut: vom ersten Rauschen über dem Grundrauschen bis zum Einsetzen der Stimme (Tonhöhe erkennbar)
-  let airDur = null, tVoice = null, tAir = null;
+  let airDur = null, tVoice = null, tAir = null, inhaleDur = null, tInhale = null;
   { const need = frames(0.03), a0 = Math.max(0, iOn - frames(0.8)), a1 = Math.min(n, iOn + frames(1.5)); let iV = -1;
     // Stimme = Tonhöhe erkennbar, auch wenn sie noch leise ist (weicher Einsatz): eigene Prüfung ab knapp über dem Grundrauschen
     const vLow = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, a0, a1);
@@ -215,7 +215,30 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
     if (iV >= 0) { let gap = 0, k = iV; while (k > a0) { if (vLow[k - 1]) { gap = 0; k--; iV = k; } else if (++gap <= 2) k--; else break; } }
     if (iV >= 0) { let j = iV, dips = 0; const lim = Math.max(0, iV - frames(1.5));
       while (j > lim) { if (envS[j - 1] >= floorDb + S.AIR_NOISE_DB) { dips = 0; j--; } else if (++dips <= 3) j--; else break; }
-      j += Math.min(dips, 3); airDur = Math.max(0, (iV - j) * fr.dt); tVoice = tOf(iV); tAir = tOf(j); } }
+      j += Math.min(dips, 3);
+      // Einatmen statt Luft: Beim Wechsel von Ein- zu Ausatmen bricht der Pegel kurz vor der Stimme ein
+      const e3 = (i) => (env[Math.max(0, i - 1)] + env[i] + env[Math.min(n - 1, i + 1)]) / 3;
+      if (iV - j >= frames(S.INHALE_MIN_SEC)) {
+        let iDip = -1, mn = Infinity; const w0 = Math.max(j + frames(S.INHALE_MIN_SEC), iV - frames(S.INHALE_DIP_WINDOW_SEC));
+        for (let i = w0; i <= iV - 2; i++) { const v = e3(i); if (v < mn) { mn = v; iDip = i; } }
+        if (iDip >= 0) { const bef = []; for (let i = j; i < iDip - 2; i++) bef.push(env[i]);
+          if (bef.length && median(bef) - mn >= S.INHALE_DIP_DB) { inhaleDur = (iDip - j) * fr.dt; tInhale = tOf(j); j = iDip; } }
+      }
+      // Einatmen mit kurzer Pause davor: Rauschen ohne Tonhöhe, das höchstens INHALE_GAP_MAX_SEC vor Luft/Stimme endet
+      if (inhaleDur == null) {
+        let k = j - 1; const kLim = Math.max(0, j - frames(S.INHALE_GAP_MAX_SEC));
+        while (k > kLim && envS[k] < floorDb + S.AIR_NOISE_DB) k--;
+        if (envS[k] >= floorDb + S.AIR_NOISE_DB) {
+          let k0 = k, d2 = 0; const lim2 = Math.max(0, k - frames(1.5));
+          while (k0 > lim2) { if (envS[k0 - 1] >= floorDb + S.AIR_NOISE_DB) { d2 = 0; k0--; } else if (++d2 <= 3) k0--; else break; }
+          k0 += Math.min(d2, 3);
+          if (k - k0 >= frames(S.INHALE_MIN_SEC)) {
+            const vv = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, k0, k + 1); let nv = 0; for (let i = k0; i <= k; i++) nv += vv[i];
+            if (nv / (k - k0 + 1) < 0.3) { inhaleDur = (k - k0) * fr.dt; tInhale = tOf(k0); }
+          }
+        }
+      }
+      airDur = Math.max(0, (iV - j) * fr.dt); tVoice = tOf(iV); tAir = tOf(j); } }
   let Amax = 0; for (let i = iOn; i <= iOff; i++) Amax = Math.max(Amax, A[i]);
   const restFlux = iOff - iSlowEnd > 4 ? median(flux.subarray(iSlowEnd, iOff + 1)) : null;
   const sf0 = iOn + frames(0.25), slowFlux = iSlowEnd - sf0 > 10 ? median(flux.subarray(sf0, iSlowEnd + 1)) : null;
@@ -227,7 +250,7 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
       return { env, voiced, hfr, lfr, dt: fr.dt, t0: fr.t0, n }; })(),
     valid: true, ...base, A, Amax, dt: fr.dt, t0: fr.t0, n, tOn: tOf(iOn), tOff: tOf(iOff), tSlowEnd: tOf(iSlowEnd),
     voiced: tOf(iOff) - tOf(iOn), slowDur: tOf(iSlowEnd) - tOf(iOn), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
-    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir,
+    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale,
   };
 }
 
@@ -292,6 +315,9 @@ function judge(t, word, L) {
     if (t.airDur > lim) items.push({ ok: false, key: 'airstart', text: `Luft vor dem Laut, Stimme früher einsetzen (${f(t.airDur, 2)} s Luft vor der Stimme, Vorlage ${f(refAir, 2)} s).` });
     else items.push({ ok: true, key: 'airstart', text: 'Stimme setzt ohne Luft davor ein.' });
   }
+  // 8. Einatmen hörbar (direkt vor dem Wort; wie der Luft-Check nur bei Wörtern mit Vokal/stimmhaftem Anfang, sonst ist Rauschen davor ein Mitlaut)
+  if (L.INHALE_HINT && word.airCheck && t.inhaleDur != null && t.inhaleDur >= L.INHALE_HINT_MIN_SEC)
+    items.push({ ok: false, key: 'inhale', text: `Einatmen hörbar (${f(t.inhaleDur, 2)} s). Ruhig und leise einatmen, dann weich einsetzen.` });
   const MAJOR = ['fast', 'whole', 'rest', 'break', 'hard', 'voicebreak'];
   items.forEach((i) => { if (!i.ok) i.sev = MAJOR.includes(i.key) ? 'major' : 'minor'; });
   const bad = items.filter((i) => !i.ok), level = !bad.length ? 'gut' : bad.some((i) => i.sev === 'major') ? 'nochmal' : 'fast';

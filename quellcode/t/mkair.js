@@ -3,3 +3,9 @@ function wav(name,x){ const b=Buffer.alloc(44+x.length*2); b.write('RIFF',0); b.
 const lead=1.6, D=0.45, x=voice({lead,tail:2.5}); let p=0;
 for(let i=Math.round((lead-D)*sr);i<Math.round(lead*sr);i++){ const r=(Math.random()-0.5)*2, hp=r-p; p=r; const t=(i/sr-(lead-D))/D; x[i]+=hp*0.03*Math.min(1,t/0.05); }
 wav('syn_air.wav',x); console.log('ok');
+// Einatmen direkt vor dem Wort (tiefer, rauschig, kurzer Pegeleinbruch) und harter Einsatz (lauter Anfangsstoß)
+{ const lead=1.6, x=voice({lead,tail:2.5}); let lp=0; const a0=Math.round((lead-0.51)*sr), a1=Math.round((lead-0.06)*sr), a2=Math.round(lead*sr);
+  for(let i=a0;i<a2;i++){ const r=(Math.random()-0.5)*2; lp+=0.25*(r-lp); const g=i<a1?Math.min(1,(i-a0)/(0.08*sr)):0.3; x[i]+=(lp*1.8+0.25*r)*0.025*g; }
+  wav('syn_inhale.wav',x); }
+{ const lead=1.6, x=voice({lead,tail:2.5,amp:(t)=>t<0.15?0.9:0.15+0.45*t/2.2}); wav('syn_hard.wav',x); }
+console.log('ok2');

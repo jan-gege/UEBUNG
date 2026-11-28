@@ -1,6 +1,6 @@
 const fs=require('fs'); const set=require('./setdef.js');
 const code=fs.readFileSync('core2.js','utf8');
-const C=new Function(set+'\n'+code+'\nreturn {SETTINGS,LIMITS,LIMITS_NORMAL,analyzeTake,judge};')();
+const C=new Function(set+'\n'+code+'\nreturn {SETTINGS,LIMITS,LIMITS_NORMAL,analyzeTake,judge,wordPhones};')();
 const segs=JSON.parse(fs.readFileSync('segs.json')); const sr=22050;
 const load=f=>{const b=fs.readFileSync(f+'.f32');return new Float32Array(b.buffer,b.byteOffset,b.length/4);};
 const X={silben:load('silben'),antwort:load('antwort')};
