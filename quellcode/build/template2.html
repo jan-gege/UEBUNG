@@ -53,6 +53,8 @@
   canvas#plot { width: 100%; height: 240px; display: block; }
   .legend { display: flex; justify-content: center; gap: 16px; font-size: .85rem; color: var(--muted); margin: 4px 0 10px; }
   .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 6px; }
+  .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
+  .legend { flex-wrap: wrap; row-gap: 4px; }
   .legend i.w { height: 10px; border: 0; background: rgba(234,138,40,.55); border-radius: 3px; vertical-align: -1px; }
   .legend i.t { height: 10px; border: 0; background: var(--targetfill); outline: 2px solid var(--target); outline-offset: -2px; border-radius: 3px; vertical-align: -1px; }
   .row { display: flex; gap: 10px; } .row button { flex: 1; }
@@ -101,7 +103,7 @@
     <div class="fbtext" id="fbText"></div>
     <canvas id="plot"></canvas>
     <div class="vals" id="vals"></div>
-    <div class="legend"><span><i></i>Dein Verlauf</span><span id="legTarget"><i class="t"></i>So wäre es sehr gut</span><span id="legWhere" hidden><i class="w"></i>hier</span></div>
+    <div class="legend"><span><i></i>Dein Verlauf</span><span id="legTarget"><i class="t"></i>So wäre es sehr gut</span><span><i class="g"></i>Schleifpunkt</span><span id="legWhere" hidden><i class="w"></i>hier</span></div>
     <div class="fbmark"><button class="chip" id="markTher" disabled>☆ Für Logopäde</button></div>
     <div class="row"><button class="btn" id="again">Nochmal versuchen</button><button class="btn" id="next">Überspringen ▸</button></div>
   </section>
@@ -237,6 +239,9 @@ const SETTINGS = {
   MIN_SNR_DB: 12, ONSET_ABOVE_FLOOR_DB: 8, ONSET_HOLD_SEC: 0.05, BAND_MIN_SNR: 4,
   BREAK_SEC: 0.2, BREAK_ABOVE_FLOOR_DB: 3,
   AIR_NOISE_DB: 5,             // „Luft“ = so viele dB über dem Grundrauschen, aber noch ohne Tonhöhe
+  GRIP_BELOW_DB: 10,           // Schleifpunkt: Stimme „greift“, sobald sie höchstens so viele dB unter dem Pegel der Dehnung liegt (30 ms gehalten)
+  GRIP_SPAN_SEC: 0.05,         // … Anstieg dort gemessen über so viele s (dB je 50 ms)
+  GRIP_WINDOW_SEC: 1.5,        // … gesucht höchstens so lange nach dem Einsetzen der Stimme
   INHALE_MIN_SEC: 0.15,        // Einatmen: Rauschen mindestens so lang (s)
   INHALE_DIP_DB: 6,            // … mit Pegeleinbruch um so viele dB kurz vor der Stimme (Wechsel Ein-/Ausatmen) – sonst zählt es als Luft
   INHALE_DIP_WINDOW_SEC: 0.3,  // … Einbruch in den letzten so vielen s vor der Stimme
@@ -405,7 +410,7 @@ function evaluateRecording(raw, word) {
   j.airCheck = air;
   return { t, j, audio: reg ? raw.subarray(reg.start, reg.end) : raw };
 }
-const valuesText = (t, j) => t.valid ? `Start ${fmt(t.tOn, 2)} s · Dehnung ${fmt(t.slowDur, 2)} s · Anstieg ${Math.round(t.rise * 1000)} ms` + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
+const valuesText = (t, j) => t.valid ? `Start ${fmt(t.tOn, 2)} s · Dehnung ${fmt(t.slowDur, 2)} s · Anstieg ${Math.round(t.rise * 1000)} ms` + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
 
 // ---------- Rückmeldung ----------
 const TITLES = { fast: 'Zu schnell', short: 'Etwas zu kurz gedehnt', long: 'Zu lang gedehnt', whole: 'Ganzes Wort gedehnt', rest: 'Rest des Wortes fehlt',
@@ -529,6 +534,12 @@ function drawPlot(t, j, word, ch, marks, markT) {
   if (airBad && t.tAir != null && t.tVoice > t.tAir) { g.fillStyle = 'rgba(234,138,40,.28)'; g.fillRect(X(t.tAir), top, X(t.tVoice) - X(t.tAir), yb - top); g.fillStyle = col('--bad'); g.textAlign = 'center'; g.fillText('Luft', (X(t.tAir) + X(t.tVoice)) / 2, yb - 6); }
   const inBad = j.items.some((i) => i.key === 'inhale' && !i.ok);
   if (inBad && t.tInhale != null) { const a = X(t.tInhale), b = X(t.tInhale + t.inhaleDur); g.fillStyle = 'rgba(120,120,140,.25)'; g.fillRect(a, top, b - a, yb - top); g.fillStyle = col('--muted'); g.textAlign = 'center'; g.fillText('Einatmen', (a + b) / 2, yb - 6); }
+  if (t.tGrip != null) {                                             // Schleifpunkt: hier greift die Stimme
+    const xg = X(t.tGrip), yg = Y(clamp(t.A[Math.max(0, Math.min(t.n - 1, Math.round((t.tGrip - t.t0) / t.dt)))] / t.Amax, 0, 1));
+    g.strokeStyle = '#8b5cf6'; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(xg, yg); g.lineTo(xg, yb); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#8b5cf6'; g.beginPath(); g.arc(xg, yg, 5, 0, 2 * Math.PI); g.fill();
+    g.font = '600 11px system-ui'; g.textAlign = xg > W - 90 ? 'right' : 'left'; g.fillText('Schleifpunkt', xg + (xg > W - 90 ? -8 : 8), yg - 8);
+  }
   if (markT != null) {                                               // genaue Stelle des Fehlers
     const xm = X(markT); g.strokeStyle = 'rgba(234,138,40,.95)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(xm, top); g.lineTo(xm, yb + 4); g.stroke(); g.setLineDash([]);
   }
@@ -584,7 +595,7 @@ function logSave(res, word) {
   const rec = {
     ts: Date.now(), word: word.parts.join('|'), level: j.level || (j.pass ? 'gut' : 'nochmal'),
     hint: bad[0] ? TITLES[bad[0].key] || '' : '', text: bad.map((i) => i.text).join(' | '),
-    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
+    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
     airCheck: !!j.airCheck, strict: $('strictness').value, forTherapist: false, wav: wavBytes(res.audio, ANALYSIS_SR),
   };
   curLogId = null; $('markTher').disabled = true;
@@ -607,7 +618,7 @@ $('markTher').addEventListener('click', async () => {
 const two = (n) => String(n).padStart(2, '0');
 const dStr = (ts) => { const d = new Date(ts); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const tStr = (ts) => { const d = new Date(ts); return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
-const valsShort = (r) => r.values ? `Start ${fmt(r.values.start, 2)} s · Dehnung ${fmt(r.values.slow, 2)} s · Anstieg ${Math.round(r.values.rise * 1000)} ms` + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
+const valsShort = (r) => r.values ? `Start ${fmt(r.values.start, 2)} s · Dehnung ${fmt(r.values.slow, 2)} s · Anstieg ${Math.round(r.values.rise * 1000)} ms` + (r.values.gripLead != null ? ` · Schleifpunkt ${fmt(r.values.gripLead, 2)} s` : '') + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
 let player = null;
 function play(r) {
   if (player) { player.pause(); URL.revokeObjectURL(player.src); }
@@ -671,14 +682,14 @@ async function markExported() { const now = Date.now(); for (const id of zipIds)
 $('zipMake').addEventListener('click', async () => {
   const marked = (await logAll()).filter((r) => r.forTherapist); if (!marked.length) return; zipIds = marked.map((r) => r.id);
   const rows = [['Nr', 'Datei', 'Datum', 'Uhrzeit', 'Wort', 'Ergebnis', 'Hinweis', 'Alle Hinweise', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Luft-Check', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Luft-Check', 'Einatmen (s)', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
   const files = [];
   marked.forEach((r, k) => {
     const d = new Date(r.ts), name = `${String(k + 1).padStart(3, '0')}_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}_${fileSafe(r.word.replace(/\|/g, ''))}.wav`;
     files.push({ name: 'aufnahmen/' + name, data: new Uint8Array(r.wav), date: d });
     const v = r.values || {};
     rows.push([k + 1, name, dStr(r.ts), tStr(r.ts), r.word.replace(/\|/g, ''), LEVEL_TEXT[r.level].replace(' ✓', ''), r.hint, r.text, num(v.start, 2), num(v.slow, 2), v.rise == null ? '' : Math.round(v.rise * 1000),
-      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), r.strict || '']);
+      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.inhale, 2), num(v.gripLead, 2), num(v.gripDb, 1), num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), r.strict || '']);
   });
   const csv = '﻿' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();
   files.push({ name: 'versuche.csv', data: new TextEncoder().encode(csv), date: now });
@@ -807,10 +818,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 $('testCsv').addEventListener('click', () => {
   const done = testItems.filter((it) => it.res); if (!done.length) { $('testSummary').textContent = 'Erst „Auswerten“ tippen.'; return; }
   const rows = [['Nr', 'Name', 'Datum', 'Wort', 'Fehlerart (Soll)', 'Seite: Ergebnis', 'Erkannt', 'Gemeldete Fehler', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
   done.forEach((it, k) => { const t = it.res.t, j = it.res.j, p = (t.valid && t.profile) || {};
     rows.push([k + 1, it.name, dStr(it.ts), it.word.replace(/\|/g, ''), it.label ? TT[it.label].name : '', LEVEL_TEXT[j.level].replace(' ✓', ''), it.label ? (testRecognized(it) ? 'ja' : 'nein') : '',
-      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(p.startRel, 1), num(p.slope, 1), $('strictness').value]); });
+      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(t.gripLead, 2), num(t.gripDb, 1), num(p.startRel, 1), num(p.slope, 1), $('strictness').value]); });
   if (lastSuggest) { rows.push([]); rows.push(['Grenzwert-Vorschlag', 'jetzt', 'Vorschlag', 'korrekte gut', 'fehlerhafte nicht gut']);
     lastSuggest.rows.forEach(([nm, now, b]) => rows.push([nm, now, b.c.txt, `${b.s.cOk}/${b.s.cN}`, `${b.s.fOk}/${b.s.fN}`])); }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();

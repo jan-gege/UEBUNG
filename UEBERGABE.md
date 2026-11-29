@@ -128,6 +128,13 @@ stottertherapie/
   4. **Einatmen statt Luft (neu):** Liegt im Rauschen in den letzten `INHALE_DIP_WINDOW_SEC` = 0,3 s vor der Stimme ein Pegeleinbruch von mindestens `INHALE_DIP_DB` = 6 dB gegenüber dem Median davor (über 3 Rahmen geglättet), ist das Rauschen davor Einatmen: `inhaleDur`, `tInhale`. Die Luft zählt dann erst ab dem Einbruch. Physikalische Idee: Beim Wechsel von Ein- zu Ausatmen stoppt der Luftstrom kurz.
   5. **Einatmen mit Pause:** Endet ein Rauschen ohne Tonhöhe (stimmhaft < 30 %), mindestens `INHALE_MIN_SEC` = 0,15 s lang, höchstens `INHALE_GAP_MAX_SEC` = 0,5 s vor Luft/Stimme, gilt es ebenfalls als Einatmen.
   6. `airDur = tVoice − tAir`.
+- **Schleifpunkt (`tGrip`, `gripLead`, `gripDb`), seit 29.11.2026:** der Moment, in dem die Stimme „greift“, wie der Schleifpunkt der Kupplung. Aus der Therapie: erst ganz langsam und leise den Laut ansetzen, dann greift die Stimme; das ist wichtig.
+  - `tGrip`: erster Rahmen ab `tAir`/`tVoice`, an dem der Pegel 30 ms lang höchstens `GRIP_BELOW_DB` = 10 dB unter dem Pegel der Dehnung liegt (Median von 30–80 % der Strecke Stimme bis Dehnungsende). Gesucht wird höchstens `GRIP_WINDOW_SEC` = 1,5 s nach Stimmeinsatz.
+  - `gripLead = tGrip − tVoice`: wie lange vorher leise angesetzt wurde; Luft davor zählt nicht.
+  - `gripDb`: Anstieg am Schleifpunkt in dB je `GRIP_SPAN_SEC` = 50 ms.
+  - **Nur Anzeige, keine Bewertung**, bis echte Logopäden-Aufnahmen da sind.
+  - CD: meist 0,00–0,03 s (Stimme setzt gleich tragend ein), Bla und Berlin 0,23–0,24 s.
+  - Künstlich: „leise 0,6 s, dann sanft“ → 0,66 s, +4,9 dB; „leise 0,3 s, dann abrupt“ → 0,30 s, +23 dB.
 - **Rückgabe:** zusätzlich `airDur, tVoice, tAir, inhaleDur, tInhale`, `feat` (für die Laut-Zuordnung), `A`/`Amax`/`t0`/`dt`/`n` (Kurve), `tOn`/`tOff`/`tSlowEnd`, `breaks`.
 
 ### judge(t, word, L): Regeln
@@ -169,6 +176,7 @@ stottertherapie/
   - Blau: eigene Lautstärkekurve.
   - Grün gefüllt: Zielkurve aus `targetCurve`. Sie beginnt leise und steigt mit `ref.slope` (begrenzt auf 3–8, sonst 5 dB/s) bis zur Zieldauer an, dann folgt ein kurzer Abfall.
   - Senkrechte Linien „Start“ und „Ende Dehnung“ (Ende nur bei slowDur ≥ 0,3 s); die Achse beginnt bei 0 s am Anfang des Ausschnitts.
+  - Violetter Punkt mit gestrichelter Linie „Schleifpunkt“ bei `tGrip` (auch in der Legende); in der Messwertzeile „Schleifpunkt nach x s“.
   - Bei `airstart`-Fehler ein orange gefülltes Feld „Luft“ von `tAir` bis `tVoice`, bei `inhale` ein graues Feld „Einatmen“.
   - Darunter die Laut-/Silbenzeile, Fehlerblöcke orange.
 
@@ -192,7 +200,7 @@ stottertherapie/
 - **Ein Datensatz:**
   ```js
   { ts, word: 'Ber|lin', level: 'gut'|'fast'|'nochmal', hint: 'Titel', text: 'alle Fehlertexte mit |',
-    values: { start, slow, rise, air, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
+    values: { start, slow, rise, air, inhale, gripLead, gripDb, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
     forTherapist: false, exportedAt?: Zeitstempel, wav: ArrayBuffer }
   ```
 - **Audio:** `wav` ist eine WAV-Datei mit 16 Bit, mono, 22050 Hz, Wortausschnitt mit Spitze auf 0,9 normiert (`wavBytes`). Bewusst ein ArrayBuffer statt Blob, weil das in Safari zuverlässiger ist.
@@ -204,7 +212,7 @@ stottertherapie/
   - Liste der neuesten 300 mit ▶ (Audio-Element mit Blob-URL), ☆/★ und ✕ (mit Rückfrage).
 - **ZIP-Export:** eigener ZIP-Schreiber `makeZip` ohne Kompression (STORE) mit CRC32, UTF-8-Flag (0x0800) und DOS-Zeitstempeln. Inhalt:
   - `aufnahmen/NNN_JJJJ-MM-TT_hh-mm-ss_Wort.wav` (Umlaute → ae/oe/ue/ss)
-  - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Strenge
+  - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Einatmen (s); Schleifpunkt nach (s); Anstieg am Schleifpunkt (dB/50 ms); Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Strenge
 - **Herunterladen und Teilen:** Nach „Markierte als ZIP exportieren“ erscheinen ein echter Link „ZIP speichern“ (`<a download>`, damit iOS den Tipp als Nutzeraktion zählt) und, falls `navigator.canShare({files})`, ein Knopf „Teilen …“ (`navigator.share`). Dateiname: `Dehnuebung_Logopaede_JJJJ-MM-TT.zip`.
 - **Export merken:** Tipp auf „ZIP speichern“ oder erfolgreiches Teilen setzt `exportedAt` bei allen exportierten Versuchen (`markExported`).
 - **Warnung im Protokoll (`#logWarn`):** markierte Versuche ohne `exportedAt`, älter als `LOG_EXPORT_WARN_DAYS` = 5 Tage.
@@ -234,7 +242,7 @@ stottertherapie/
   - AIR_MIN_SEC: 0,1–0,8 s (Schritt 0,05)
 
   Bewertet wird zuerst nach „alle korrekten gut“, dann „möglichst viele fehlerhafte nicht gut“, dann „genaue Fehlerart“; bei Gleichstand gewinnt der Wert, der am nächsten am jetzigen liegt. Erst ab mindestens einer korrekten und einer fehlerhaften Aufnahme. Wird nie automatisch übernommen. Bei wenigen Aufnahmen kann der Vorschlag überangepasst sein.
-- **CSV-Export** (`#testCsv` → Link „CSV speichern“): UTF-8 mit BOM, `;` als Trenner, Dezimalkomma. Spalten: Nr; Name; Datum; Wort; Fehlerart (Soll); Seite: Ergebnis; Erkannt; Gemeldete Fehler; Start; Dehnung; Anstieg (ms); Luft; Einatmen; Luft-Check; Lautstärke Anfang; Lautstärke-Anstieg; Strenge. Darunter die Vorschlagstabelle.
+- **CSV-Export** (`#testCsv` → Link „CSV speichern“): UTF-8 mit BOM, `;` als Trenner, Dezimalkomma. Spalten: Nr; Name; Datum; Wort; Fehlerart (Soll); Seite: Ergebnis; Erkannt; Gemeldete Fehler; Start; Dehnung; Anstieg (ms); Luft; Einatmen; Luft-Check; Schleifpunkt nach; Anstieg am Schleifpunkt; Lautstärke Anfang; Lautstärke-Anstieg; Strenge. Darunter die Vorschlagstabelle.
 
 ## 12b. Home-Bildschirm-App (iPhone-Datenverlust)
 
@@ -278,6 +286,8 @@ node e2e13.js                      # Home-Bildschirm, Export-Warnung, „normal�
 ## 15. Entscheidungen und bewusst Weggelassenes
 
 - **Entfernt:** Spektrogramm (zu kompliziert), die Prüfung „Übergänge zu zackig“ (unzuverlässig) und „Anderes Wort?“ (zu viele Fehlalarme, z. B. bei „Euro“/„Hallo“). Die Keys `flux`/`word` stehen nur noch in `TITLES`.
+- **Luft vor dem Laut bleibt ein Fehler** (29.11.2026 geklärt): Erst hauchen und dann die Stimme ansetzen ist eine schlechte, angewöhnte Art. Richtig ist, den Laut ganz langsam anzusetzen; die Luft kommt dabei von selbst mit.
+- **Weichheit vor Dauer:** Ob 0,6 oder 0,8 s gedehnt wurde, ist nicht entscheidend (darum `SHORT_HINT` aus). Es zählt der weiche Verlauf.
 - **Dehnungs-Zielbereich** bewusst großzügig (1,0–4,5 s), weil korrekte Logopäden-Prolongationen vorher als „keine Prolongation“ bewertet wurden.
 - **Nicht gebaut** (Vorgabe): Bewertung von behauchter oder gepresster Stimme, Spracherkennung, Login, Cloud.
 

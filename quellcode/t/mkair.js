@@ -9,3 +9,6 @@ wav('syn_air.wav',x); console.log('ok');
   wav('syn_inhale.wav',x); }
 { const lead=1.6, x=voice({lead,tail:2.5,amp:(t)=>t<0.15?0.9:0.15+0.45*t/2.2}); wav('syn_hard.wav',x); }
 console.log('ok2');
+// leise ansetzen (0,6 s), dann greift die Stimme sanft (Schleifpunkt)
+{ const x=voice({lead:1.6,tail:2.5,dur:2.4,amp:(t)=>t<0.6?0.03+0.02*t:0.05+0.45*Math.min(1,(t-0.6)/0.3)+0.05*(t-0.6)}); wav('syn_grip.wav',x); }
+console.log('ok3');

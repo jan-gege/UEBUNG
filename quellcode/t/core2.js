@@ -239,6 +239,19 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
         }
       }
       airDur = Math.max(0, (iV - j) * fr.dt); tVoice = tOf(iV); tAir = tOf(j); } }
+  // Schleifpunkt: Moment, in dem die Stimme „greift“ = sie erreicht zum ersten Mal ihren tragenden Pegel (höchstens GRIP_BELOW_DB unter dem
+  // Pegel der Dehnung, 30 ms gehalten). gripLead = wie lange vorher schon leise angesetzt wurde, gripDb = Anstieg dort (dB je GRIP_SPAN_SEC).
+  // Nur Anzeige, noch keine Bewertung (erst mit echten Logopäden-Aufnahmen einstellen).
+  let tGrip = null, gripDb = null, gripLead = null;
+  if (tVoice != null) {
+    const ix = (tt) => Math.round((tt - fr.t0) / fr.dt), iV0 = ix(tVoice), iS = ix(tAir != null ? tAir : tVoice), iEnd = iSlowEnd - iV0 > frames(0.6) ? iSlowEnd : iOff;
+    const pl = []; for (let k = Math.round(iV0 + (iEnd - iV0) * 0.3); k <= Math.round(iV0 + (iEnd - iV0) * 0.8); k++) pl.push(envS[k]);
+    if (pl.length > 5) {
+      const thr = median(pl) - S.GRIP_BELOW_DB, hold = frames(0.03), D = Math.max(2, frames(S.GRIP_SPAN_SEC));
+      for (let k = iS; k <= Math.min(iEnd, iV0 + frames(S.GRIP_WINDOW_SEC)); k++) { let ok = true; for (let q = 0; q < hold; q++) if (envS[k + q] < thr) { ok = false; break; }
+        if (ok) { tGrip = tOf(k); gripLead = Math.max(0, tGrip - tVoice); /* ab Einsetzen der Stimme, Luft davor zählt nicht */ gripDb = envS[Math.min(n - 1, k + (D >> 1))] - envS[Math.max(0, k - (D >> 1))]; break; } }
+    }
+  }
   let Amax = 0; for (let i = iOn; i <= iOff; i++) Amax = Math.max(Amax, A[i]);
   const restFlux = iOff - iSlowEnd > 4 ? median(flux.subarray(iSlowEnd, iOff + 1)) : null;
   const sf0 = iOn + frames(0.25), slowFlux = iSlowEnd - sf0 > 10 ? median(flux.subarray(sf0, iSlowEnd + 1)) : null;
@@ -250,7 +263,7 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
       return { env, voiced, hfr, lfr, dt: fr.dt, t0: fr.t0, n }; })(),
     valid: true, ...base, A, Amax, dt: fr.dt, t0: fr.t0, n, tOn: tOf(iOn), tOff: tOf(iOff), tSlowEnd: tOf(iSlowEnd),
     voiced: tOf(iOff) - tOf(iOn), slowDur: tOf(iSlowEnd) - tOf(iOn), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
-    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale,
+    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale, tGrip, gripDb, gripLead,
   };
 }
 
