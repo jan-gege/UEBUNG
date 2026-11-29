@@ -138,7 +138,8 @@ stottertherapie/
 |---|---|---|
 | `whole` | mehrsilbig und (slowDur > hi oder slowDur > `WHOLE_WORD_SEC` 3,0 bei fehlendem Rest) | major |
 | `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,5 | major |
-| `short` / `long` | slowDur < lo bzw. > hi | minor |
+| `short` | slowDur < lo, **nur wenn `SHORT_HINT` (Standard aus, seit 29.11.2026)**: Rückmeldung aus der Praxis: Gut prolongierte Versuche bekamen zu oft „Fast – zu kurz“, die genaue Dauer ist nicht entscheidend, der weiche Verlauf zählt | minor |
+| `long` | slowDur > hi | minor |
 | `rest` | mehrsilbig: restDur < `REST_MIN_SEC` 0,25·(Silben−1) oder restFlux < `REST_FLUX_MIN` 45 | major |
 | `restslow` | Rest pro Silbe > `REST_SYL_MAX_SEC` 0,9 | minor |
 | `break` | Pause ≥ `BREAK_FAIL_SEC` 0,5 s | major |

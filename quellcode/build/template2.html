@@ -197,6 +197,8 @@ const LIMITS = {
   SLOW_MAX: 4.5,            // erst über 4,5 s „zu lang“
   WHOLE_WORD_SEC: 3.0,      // mehrsilbiges Wort: über 3 s am Stück ohne normalen Rest = ganzes Wort gedehnt
   TOO_FAST_FRACTION: 0.5,   // unter 50 % der Mindestdauer gilt es als „zu schnell“ (fast normales Tempo)
+  SHORT_HINT: false,        // „Zu kurz gedehnt“ melden? Aus: Ob 0,6 oder 0,8 s ist nicht entscheidend, es zählt der weiche Verlauf.
+                            // Gemeldet wird nur „Fast normales Sprechtempo“ (Dehnung unter 50 % von SLOW_MIN, also unter 0,5 s).
   // --- Klang und Rest des Wortes ---
   REST_MIN_SEC: 0.25,       // mehrsilbige Wörter: Rest mindestens so lang pro weiterer Silbe (s)
   REST_FLUX_MIN: 45,        // … und mit so viel Klangänderung (dB/s, reine Klangfarbe)
