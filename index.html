@@ -264,9 +264,11 @@ const SETTINGS = {
   INHALE_GAP_MAX_SEC: 0.5,     // oder: Rauschen endet höchstens so lange vor dem Wort (mit Pause dazwischen)
   AIR_START_CLASSES: 'VNLRZ',  // Luft-Check standardmäßig an bei Anfang Vokal, m/n, l, r, w/j/s (stimmhaft); b/d/g aus (Verschluss)
   LIVE_WINDOW_SEC: 4,          // Live-Graph: so viele Sekunden sichtbar (danach läuft er mit)
-  LIVE_PITCH: true,            // Live-Graph: Tonhöhe als dünne Linie zusätzlich zur Lautstärke
+  LIVE_PITCH: false,           // Live-Graph: Tonhöhe als dünne Linie zusätzlich zur Lautstärke (aus: nur Lautstärke)
   LIVE_PITCH_RANGE_ST: 12,     // … sichtbarer Tonhöhenbereich (Halbtöne, um die eigene Stimmlage zentriert)
-  LIVE_FLOOR_DB: 6,            // … Lautstärke erst ab so vielen dB über dem Grundrauschen zeichnen
+  LIVE_FLOOR_DB: 6,            // … feste Skala: unten = so viele dB über dem Grundrauschen (leiser = Nulllinie)
+  LIVE_TOP_DB: 48,             // … oben = so viele dB über dem Grundrauschen (lauter bleibt oben). Fest, damit nicht mitgezoomt wird
+  LIVE_FLOOR_MIN_DBFS: -75,    // … Grundrauschen nie leiser als das annehmen (sonst klebt die Linie bei sehr stillem Mikrofon oben)
   LOG_EXPORT_WARN_DAYS: 5,     // Hinweis, wenn gespeicherte Versuche älter als so viele Tage noch nicht exportiert sind
   PITCH_MIN_HZ: 70, PITCH_MAX_HZ: 400, VOICED_MIN_R: 0.55, VOICED_GAP_SEC: 0.06, VOICED_MIN_SEC: 0.5, PROFILE_TRIM_DB: 15, YIN_THRESHOLD: 0.15, PITCH_STEP_ST: 3, PITCH_SKIP_SEC: 0.2, PITCH_SKIP_END_SEC: 0.2,
   REGION_START_DB: 14, REGION_HOLD_DB: 8, REGION_EDGE_DB: 5, REGION_EDGE_SEC: 1.5, REGION_GAP_SEC: 0.4, REGION_MIN_SEC: 0.2, REGION_PAD_SEC: 0.3,   // Wort in der Aufnahme finden
@@ -804,7 +806,7 @@ $('sylBtn').addEventListener('click', () => { showSyl = !showSyl; store.set('deh
 let liveOn = store.get('dehn_live', '0') === '1';
 function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); $('liveBtn').textContent = liveOn ? 'Live ✓' : 'Live'; }
 $('liveBtn').addEventListener('click', () => { liveOn = !liveOn; store.set('dehn_live', liveOn ? '1' : '0'); renderLiveBtn(); if (!liveOn) $('live').hidden = true;
-  setStatus(liveOn ? 'Live-Graph an: Beim Sprechen siehst du Lautstärke (blau) und Tonhöhe (lila).' : 'Live-Graph aus.'); });
+  setStatus(liveOn ? 'Live-Graph an: Beim Sprechen siehst du, wie die Lautstärke ansteigt.' : 'Live-Graph aus.'); });
 renderLiveBtn();
 function drawLive(L) {
   const c = $('live'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; if (!W) return;
@@ -819,9 +821,11 @@ function drawLive(L) {
   g.font = '600 11px system-ui'; g.textAlign = 'left'; g.fillStyle = col('--accent'); g.fillText('Lautstärke', 2, top + 4);
   if (SETTINGS.LIVE_PITCH) { g.fillStyle = '#8b5cf6'; g.fillText('Tonhöhe', 2 + g.measureText('Lautstärke').width + 10, top + 4); }
   if (!L.pts.length) return;
-  // Lautstärke (blau), linear auf den bisher höchsten Wert normiert wie im Ergebnis-Graph
+  // Lautstärke (blau) auf fester Skala in dB über dem Grundrauschen: kein Mitzoomen, ein Anstieg ist ein echter Anstieg
+  const lo = SETTINGS.LIVE_FLOOR_DB, hi = SETTINGS.LIVE_TOP_DB;
+  g.strokeStyle = col('--line'); g.setLineDash([3, 4]); g.beginPath(); for (const fr of [1 / 3, 2 / 3]) { const y = yb - fr * (yb - top); g.moveTo(0, y); g.lineTo(W, y); } g.stroke(); g.setLineDash([]);
   g.strokeStyle = col('--accent'); g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); let st = false;
-  for (const p of L.pts) { if (p.t < t0) continue; const y = yb - clamp(p.a / (L.amax || 1), 0, 1.05) / 1.05 * (yb - top); if (!st) { g.moveTo(X(p.t), y); st = true; } else g.lineTo(X(p.t), y); }
+  for (const p of L.pts) { if (p.t < t0) continue; const y = yb - clamp((p.a - lo) / (hi - lo), 0, 1) * (yb - top); if (!st) { g.moveTo(X(p.t), y); st = true; } else g.lineTo(X(p.t), y); }
   g.stroke();
   if (!SETTINGS.LIVE_PITCH) return;
   // Tonhöhe (lila), in Halbtönen um den Median der eigenen Stimme
@@ -881,9 +885,9 @@ async function startRecording() {
     const db = 20 * Math.log10(Math.sqrt(s / nLvl) + 1e-6), el = now - rec.t0;
     if (live && rec.phase !== 'arm') {                                 // Live-Graph ab „Jetzt sprechen“
       if (!live.start) live.start = now;
-      const on = db > rec.baseDb + SETTINGS.LIVE_FLOOR_DB, a = on ? Math.pow(10, db / 20) : 0;
+      const fl = Math.max(rec.baseDb, SETTINGS.LIVE_FLOOR_MIN_DBFS), on = db > fl + SETTINGS.LIVE_FLOOR_DB, a = db - fl;   // dB über dem Grundrauschen
       const f = on && SETTINGS.LIVE_PITCH ? yinPitch(buf, 0, rec.sr, SETTINGS) : 0;
-      live.pts.push({ t: (now - live.start) / 1000, a, f }); if (a > live.amax) live.amax = a;
+      live.pts.push({ t: (now - live.start) / 1000, a, f });
       drawLive(live);
     }
     $(RU.meter).style.width = clamp((db + 60) / 50, 0, 1) * 100 + '%';
