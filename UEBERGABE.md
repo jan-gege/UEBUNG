@@ -2,7 +2,7 @@
 
 > Übergangsweise liegt der Quellcode auch hier unter `quellcode/` (statt `stottertherapie/quellcode/`), bis das private Repo `jan-gege/dehnuebung` erreichbar ist.
 
-Stand: 28.11.2026: Luft-Check, Einatmen-Erkennung, Übungsprotokoll, Testmodus für Logopäden-Aufnahmen, Home-Bildschirm-App.
+Stand: 03.12.2026: Luft-Check, Einatmen-Erkennung, Schleifpunkt, Übungsprotokoll (nur manuell gespeichert), Testmodus für Logopäden-Aufnahmen, Home-Bildschirm-App, Live-Graph, strengere Bewertung, 185 Wörter.
 
 ## 1. Worum es geht
 
@@ -56,6 +56,7 @@ stottertherapie/
     t/e2e11.js                Playwright: Luft-Check, Protokoll, Markieren, ZIP-Export
     t/e2e12.js                Playwright: Testmodus (Mikrofon, Upload von t/testset/ + syn_*.wav, Fehlerarten, Vorschlag, CSV)
     t/e2e13.js                Playwright (iPhone 13): Home-Bildschirm-Hinweis, Manifest/Icons, Export-Warnung, „normal“ nur 1 Fehler
+    t/e2e14.js                Playwright: Aufräumen alter Versuche, ☆ Speichern/Entfernen, Live-Graph, neue Wortliste ersetzt alte Standardliste (braucht t/oldwords.txt, wird aus git erzeugt, nicht im Repo)
     t/.gitignore              *.f32, *.wav, *.png, *.zip, *.csv, testset
 ```
 
@@ -63,7 +64,7 @@ stottertherapie/
 
 ## 5. Aufbau von index.html (Reihenfolge im Script)
 
-1. `WORDS_DEFAULT`: 153 Wörter in Gruppen; `#` = Überschrift, `|` = Silbengrenze, z. B. `Ber|lin`.
+1. `WORDS_DEFAULT`: 185 Wörter in Gruppen (CD-Silben und CD-Wörter, dann nach Anfangslaut: Vokal / m n l r w j s / b d g / p t k / f sch s h z, lange Wörter, wenige Einsilber; alle 26 Anfangsbuchstaben); `#` = Überschrift, `|` = Silbengrenze, z. B. `Ber|lin`.
 2. `REF_WORDS`: Inhalt von refwords.json, pro CD-Wort `slowDur, voiced, start, end, slope, air, curve`.
 3. `LIMITS` (Stufe „streng“, Standard), `LIMITS_NORMAL` (nachsichtiger, überschreibt einzelne Werte), `applyStrictness(mode)`.
 4. `SETTINGS`: Messung, Aufnahme, Protokoll.
@@ -72,9 +73,9 @@ stottertherapie/
 
 ### Ablauf für den Nutzer
 
-- **Hauptseite:** ein zufälliges Wort. Darüber die Chips „Silben“ (zeigt Silben, erste Silbe blau), „Luft-Check“ (pro Wort) und ⚙. Unten der große Knopf „● Sprechen“.
+- **Hauptseite:** ein zufälliges Wort. Darüber die Chips „Silben“ (zeigt Silben, erste Silbe blau), „Luft-Check“ (pro Wort), „Live“ (Live-Graph beim Sprechen, `localStorage['dehn_live']`) und ⚙. Unten der große Knopf „● Sprechen“.
 - Nur der **allererste** Versuch braucht einen Tipp auf „Sprechen“. „Nochmal versuchen“, „Noch einmal“, „Nächstes Wort“ und „Überspringen“ starten die Aufnahme sofort.
-- **Rückmeldeseite:** Stufe **Gut ✓ / Fast / Nochmal** mit Titel des wichtigsten Fehlers, einem konkreten Hinweis samt Stelle im Wort, dem Graph und der Messwertzeile („Start … · Dehnung … · Anstieg … ms · Luft … s“), dazu „☆ Für Logopäde“. Es geht nie automatisch weiter.
+- **Rückmeldeseite:** Stufe **Gut ✓ / Fast / Nochmal** mit Titel des wichtigsten Fehlers, einem konkreten Hinweis samt Stelle im Wort, dem Graph und der Messwertzeile („Start … · Dehnung … · Anstieg … ms · Luft … s“), dazu „☆ Speichern“. Es geht nie automatisch weiter.
 - **Strenge „normal“:** nur der wichtigste Fehler (Text und Markierung im Graph). „Außerdem: …“ mit 2 weiteren Fehlern gibt es nur in „streng“.
 - **iPhone in Safari (nicht als App):** einmalig ein Hinweis „Zum Home-Bildschirm“ (`#a2hs`, Merker `dehn_a2hs`).
 
@@ -144,24 +145,25 @@ stottertherapie/
 | key | Bedingung | Schwere |
 |---|---|---|
 | `whole` | mehrsilbig und (slowDur > hi oder slowDur > `WHOLE_WORD_SEC` 3,0 bei fehlendem Rest) | major |
-| `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,5 | major |
-| `short` | slowDur < lo, **nur wenn `SHORT_HINT` (Standard aus, seit 29.11.2026)**: Rückmeldung aus der Praxis: Gut prolongierte Versuche bekamen zu oft „Fast – zu kurz“, die genaue Dauer ist nicht entscheidend, der weiche Verlauf zählt | minor |
+| `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,6 (vor 03.12.2026: 0,5) | major |
+| `short` | slowDur < min(`SHORT_MIN_SEC` 0,8; lo), nur wenn `SHORT_HINT` (seit 03.12.2026 wieder an, aber mit 0,8 s statt 1,0 s). Verlauf: 29.11. aus, weil gut prolongierte Versuche zu oft „zu kurz“ bekamen; 03.12. wieder an, weil mittelmäßige Versuche „sehr gut“ bekamen. Text „Etwas kurz gedehnt (x s). Für „Gut“ mindestens 0,8 s.“ | minor |
 | `long` | slowDur > hi | minor |
 | `rest` | mehrsilbig: restDur < `REST_MIN_SEC` 0,25·(Silben−1) oder restFlux < `REST_FLUX_MIN` 45 | major |
 | `restslow` | Rest pro Silbe > `REST_SYL_MAX_SEC` 0,9 | minor |
 | `break` | Pause ≥ `BREAK_FAIL_SEC` 0,5 s | major |
 | `hard` | startRel > `START_HARD_DB` 3,5 | major |
 | `fade` | endRel < −3 und slope < −2 | minor |
-| `flat` | slope < `SLOPE_MIN` 1,0 dB/s (in „normal“ aus) | minor |
-| `pitch` | Sprünge > 0 oder Wackeln > 0,18 Halbtöne | minor |
-| `air` | Tonhöhe sackt ab, drift < −5,5 Halbtöne („Luft wird knapp“) | minor |
+| `flat` | slope < `SLOPE_MIN` 2,5 dB/s (vorher 1,0; CD min 3,1; in „normal“ aus) | minor |
+| `pitch` | Sprünge > 0 oder Wackeln > 0,16 Halbtöne (vorher 0,18; CD max 0,14) | minor |
+| `air` | Tonhöhe sackt ab, drift < −4,5 Halbtöne (vorher −5,5; CD min −3,7) („Luft wird knapp“) | minor |
 | `voicebreak` | breakMax > 0,2 s | major |
-| `rough` | rough > 0,8 dB | minor |
+| `rough` | rough > 0,65 dB (vorher 0,8; CD max 0,52) | minor |
 | `inhale` (neu) | nur wenn `word.airCheck` und `INHALE_HINT` (in „normal“ aus): inhaleDur ≥ `INHALE_HINT_MIN_SEC` 0,2 s. Text: „Einatmen hörbar (x s). Ruhig und leise einatmen, dann weich einsetzen.“ Nur bei Wörtern mit Luft-Check, weil sonst das Rauschen eines stimmlosen Anfangs (t, s, sch) als Einatmen zählt (Tra/Troll). | minor |
 | `airstart` | nur wenn `word.airCheck`: airDur > max(`AIR_MIN_SEC` 0,25; Vorlage + `AIR_EXTRA_SEC` 0,15). Vorlage = `ref.air`, sonst `AIR_REF_DEFAULT_SEC` 0,05. Text: „Luft vor dem Laut, Stimme früher einsetzen (x s Luft vor der Stimme, Vorlage y s).“ | minor |
 
 - **Stufe:** keine Fehler = `gut`; mindestens ein major = `nochmal`; sonst `fast`. Fehler werden nach Schwere sortiert.
-- **„Normal“** ändert unter anderem: SLOW_MIN 0,8, SLOW_MAX 5,0, START_HARD_DB 7, SLOPE_MIN null, Tonhöhe lockerer, AIR_MIN_SEC 0,35, AIR_EXTRA_SEC 0,25, INHALE_HINT false.
+- **Strenger seit 03.12.2026** (nur Stufe „streng“): TOO_FAST_FRACTION, SHORT, SLOPE_MIN, SLOPE_RISING 3,0, PITCH_WOBBLE_MAX, PITCH_DRIFT_MIN_ST, ROUGH_MAX, jeweils mit Abstand zu den CD-Werten (refpass weiter 15/15). START_HARD_DB bleibt 3,5, weil „Milch“ auf der CD +3,1 hat. Ob das gegen echte mittelmäßige Versuche reicht, ist nicht mit echten Aufnahmen geprüft.
+- **„Normal“** ändert unter anderem: SLOW_MIN 0,8, SLOW_MAX 5,0, TOO_FAST_FRACTION 0,5, SHORT_HINT false, START_HARD_DB 7, SLOPE_MIN null, SLOPE_RISING 1,5, Tonhöhe lockerer, AIR_MIN_SEC 0,35, AIR_EXTRA_SEC 0,25, INHALE_HINT false.
 - Die Kommentare im Template nennen zu jedem Grenzwert die CD-Messwerte in eckigen Klammern.
 
 ## 8. Rückmeldung (showResult)
@@ -201,21 +203,21 @@ stottertherapie/
   ```js
   { ts, word: 'Ber|lin', level: 'gut'|'fast'|'nochmal', hint: 'Titel', text: 'alle Fehlertexte mit |',
     values: { start, slow, rise, air, inhale, gripLead, gripDb, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
-    forTherapist: false, exportedAt?: Zeitstempel, wav: ArrayBuffer }
+    forTherapist: true, exportedAt?: Zeitstempel, wav: ArrayBuffer }
   ```
 - **Audio:** `wav` ist eine WAV-Datei mit 16 Bit, mono, 22050 Hz, Wortausschnitt mit Spitze auf 0,9 normiert (`wavBytes`). Bewusst ein ArrayBuffer statt Blob, weil das in Safari zuverlässiger ist.
-- **Wann gespeichert wird:** jeder Live-Versuch in `finishRecording` über `logSave`. Testmodus-Dateien werden nicht gespeichert.
-- **Aufräumen und Speicherschutz:** Danach `navigator.storage.persist()`. Es bleiben die letzten `LOG_KEEP_UNMARKED` = 1000 nicht markierten Versuche; markierte werden nie gelöscht.
-- **Rückmeldeseite:** Chip `#markTher` „☆/★ Für Logopäde“, aktiv sobald gespeichert (`curLogId`).
+- **Wann gespeichert wird (seit 03.12.2026):** nur, wenn man auf der Rückmeldeseite „☆ Speichern“ tippt. `finishRecording` ruft `logPrepare` auf, das den Versuch nur in `pendingRec` (Speicher) hält, samt rohem Audio; die WAV wird erst beim Speichern erzeugt. Nochmal tippen („★ Gespeichert“) löscht ihn wieder. Testmodus-Dateien landen im eigenen Store `tests`.
+- **Aufräumen und Speicherschutz:** Nach dem Speichern `navigator.storage.persist()`. Beim Start löscht `logCleanup()` alle Einträge mit `forTherapist: false` (Überbleibsel älterer Versionen, die jeden Versuch automatisch abgelegt haben). `LOG_KEEP_UNMARKED` gibt es nicht mehr.
+- **Rückmeldeseite:** Chip `#markTher` „☆ Speichern“ / „★ Gespeichert“ (`curLogId` = id nach dem Speichern, sonst null).
 - **Bildschirm `screenLog`** (⚙ → Übungsprotokoll):
-  - Info-Zeile und Filter „nur Für Logopäde“.
-  - Liste der neuesten 300 mit ▶ (Audio-Element mit Blob-URL), ☆/★ und ✕ (mit Rückfrage).
+  - Info-Zeile (Anzahl gespeicherter Versuche).
+  - Liste der neuesten 300 mit ▶ (Audio-Element mit Blob-URL) und ✕ (mit Rückfrage).
 - **ZIP-Export:** eigener ZIP-Schreiber `makeZip` ohne Kompression (STORE) mit CRC32, UTF-8-Flag (0x0800) und DOS-Zeitstempeln. Inhalt:
   - `aufnahmen/NNN_JJJJ-MM-TT_hh-mm-ss_Wort.wav` (Umlaute → ae/oe/ue/ss)
   - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Einatmen (s); Schleifpunkt nach (s); Anstieg am Schleifpunkt (dB/50 ms); Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Strenge
-- **Herunterladen und Teilen:** Nach „Markierte als ZIP exportieren“ erscheinen ein echter Link „ZIP speichern“ (`<a download>`, damit iOS den Tipp als Nutzeraktion zählt) und, falls `navigator.canShare({files})`, ein Knopf „Teilen …“ (`navigator.share`). Dateiname: `Dehnuebung_Logopaede_JJJJ-MM-TT.zip`.
+- **Herunterladen und Teilen:** Nach „Alle als ZIP exportieren“ erscheinen ein echter Link „ZIP speichern“ (`<a download>`, damit iOS den Tipp als Nutzeraktion zählt) und, falls `navigator.canShare({files})`, ein Knopf „Teilen …“ (`navigator.share`). Dateiname: `Dehnuebung_Logopaede_JJJJ-MM-TT.zip`.
 - **Export merken:** Tipp auf „ZIP speichern“ oder erfolgreiches Teilen setzt `exportedAt` bei allen exportierten Versuchen (`markExported`).
-- **Warnung im Protokoll (`#logWarn`):** markierte Versuche ohne `exportedAt`, älter als `LOG_EXPORT_WARN_DAYS` = 5 Tage.
+- **Warnung im Protokoll (`#logWarn`):** gespeicherte Versuche ohne `exportedAt`, älter als `LOG_EXPORT_WARN_DAYS` = 5 Tage.
 
 ## 12. Testmodus (⚙ → Testmodus), für echte Logopäden-Aufnahmen
 
@@ -253,7 +255,7 @@ stottertherapie/
 
 ## 13. localStorage-Schlüssel
 
-`dehn_words` (eigene Wortliste), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort), `dehn_a2hs` (Home-Bildschirm-Hinweis schon gezeigt).
+`dehn_words` (eigene Wortliste; wird nur noch gespeichert, wenn sie vom Standard abweicht, und beim Start verworfen, wenn sie einer alten Standardliste entspricht: Prüfsummen in `WORDS_OLD_DEFAULTS`, bei jeder Änderung von `WORDS_DEFAULT` die alte Prüfsumme dort ergänzen), `dehn_live` (Live-Graph an), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort), `dehn_a2hs` (Home-Bildschirm-Hinweis schon gezeigt).
 
 ## 14. Tests ausführen
 
@@ -268,11 +270,12 @@ node e2e9.js syn_good Mut 3        # mehrere Runden, automatischer Start
 node e2e11.js syn_air Mut          # Luft-Check, Protokoll, ZIP
 node mktestset.js && node e2e12.js # Testmodus
 node e2e13.js                      # Home-Bildschirm, Export-Warnung, „normal“
+node e2e14.js syn_good Mut         # nur manuell speichern, Aufräumen, Live-Graph, neue Wortliste
 ```
 
 - Playwright und Chromium sind in der Cloud-Umgebung vorinstalliert. Die Mikrofon-Simulation läuft über `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=DATEI.wav`.
-- **Letzte Ergebnisse (28.11.2026):**
-  - refpass 15/15, synth S1–S6 wie erwartet.
+- **Letzte Ergebnisse (03.12.2026, nach „strenger“):**
+  - refpass 15/15, synth S1–S6 wie erwartet, e2e9, e2e11, e2e13, e2e14 ohne Fehler.
   - Testmodus (e2e12, 15 korrekte und 17 fehlerhafte Aufnahmen): korrekte 15/15 „Gut“, Fehler 17/17 genau erkannt. Der Grenzwert-Vorschlag ändert sich wie erwartet, wenn man absichtlich schlechte Werte setzt.
   - e2e13 alles wie erwartet.
 - **inhaletest, 12 Durchläufe mit Zufallsrauschen:**
@@ -287,7 +290,8 @@ node e2e13.js                      # Home-Bildschirm, Export-Warnung, „normal�
 
 - **Entfernt:** Spektrogramm (zu kompliziert), die Prüfung „Übergänge zu zackig“ (unzuverlässig) und „Anderes Wort?“ (zu viele Fehlalarme, z. B. bei „Euro“/„Hallo“). Die Keys `flux`/`word` stehen nur noch in `TITLES`.
 - **Luft vor dem Laut bleibt ein Fehler** (29.11.2026 geklärt): Erst hauchen und dann die Stimme ansetzen ist eine schlechte, angewöhnte Art. Richtig ist, den Laut ganz langsam anzusetzen; die Luft kommt dabei von selbst mit.
-- **Weichheit vor Dauer:** Ob 0,6 oder 0,8 s gedehnt wurde, ist nicht entscheidend (darum `SHORT_HINT` aus). Es zählt der weiche Verlauf.
+- **Weichheit vor Dauer:** Die genaue Dauer ist nicht entscheidend, es zählt der weiche Verlauf. Darum meldet `short` erst unter 0,8 s und nur als „Fast“.
+- **Live-Graph** (Chip „Live“, Standard aus): Während der Aufnahme zeichnet `drawLive` auf `#live` die Lautstärke (blau, linear auf den bisher höchsten Wert normiert wie im Ergebnis-Graph, erst ab `LIVE_FLOOR_DB` über dem Grundrauschen) und die Tonhöhe (lila, `yinPitch` auf den 2048 Werten des Analysers, Halbtöne um den eigenen Median, Bereich `LIVE_PITCH_RANGE_ST`). Sichtbar `LIVE_WINDOW_SEC` = 4 s, danach läuft er mit. Der Pegel für den Selbst-Stopp wird weiter aus den letzten 1024 Werten berechnet, damit sich daran nichts ändert. Hinweis: Der Ergebnis-Graph zeigt die Lautstärke, nicht die Tonhöhe.
 - **Dehnungs-Zielbereich** bewusst großzügig (1,0–4,5 s), weil korrekte Logopäden-Prolongationen vorher als „keine Prolongation“ bewertet wurden.
 - **Nicht gebaut** (Vorgabe): Bewertung von behauchter oder gepresster Stimme, Spracherkennung, Login, Cloud.
 

@@ -51,6 +51,8 @@
   .summary { font-weight: 700; margin: 10px 0; }
   .fbtext { min-height: 1.4em; text-align: center; font-size: .98rem; margin: 0 2px 6px; }
   canvas#plot { width: 100%; height: 240px; display: block; }
+  canvas#live { width: 100%; height: 150px; display: block; margin-bottom: 8px; }
+  .bar .left .chip { padding: 6px 11px; }
   .legend { display: flex; justify-content: center; gap: 16px; font-size: .85rem; color: var(--muted); margin: 4px 0 10px; }
   .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 6px; }
   .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
@@ -84,13 +86,14 @@
 </head>
 <body>
 <main>
-  <div class="bar" id="bar"><div class="left"><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn" title="Prüft, ob vor der Stimme Luft entweicht">Luft-Check</button></div><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div>
+  <div class="bar" id="bar"><div class="left"><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn" title="Prüft, ob vor der Stimme Luft entweicht">Luft-Check</button><button class="chip" id="liveBtn" title="Zeigt den Verlauf schon beim Sprechen">Live</button></div><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div>
   <div id="banner" class="banner" hidden></div>
-  <div id="a2hs" class="tip" hidden><div><b>Tipp:</b> In Safari unten auf <b>Teilen</b> → <b>„Zum Home-Bildschirm“</b>. Als App löscht Safari deine gespeicherten Versuche nicht nach 7 Tagen ohne Nutzung. Die App hat einen eigenen Speicher: markierte Versuche vorher hier exportieren.</div><button class="ib" id="a2hsClose" aria-label="Schließen">✕</button></div>
+  <div id="a2hs" class="tip" hidden><div><b>Tipp:</b> In Safari unten auf <b>Teilen</b> → <b>„Zum Home-Bildschirm“</b>. Als App löscht Safari deine gespeicherten Versuche nicht nach 7 Tagen ohne Nutzung. Die App hat einen eigenen Speicher: gespeicherte Versuche vorher hier exportieren.</div><button class="ib" id="a2hsClose" aria-label="Schließen">✕</button></div>
 
   <section id="screenMain">
     <div class="center"><div class="word" id="word">…</div><div class="hint" id="hint"></div></div>
     <div class="bottom">
+      <canvas id="live" hidden></canvas>
       <div class="status" id="status"></div>
       <div class="meter" id="meterWrap" hidden><div id="meter"></div></div>
       <button id="rec">● Sprechen</button>
@@ -104,7 +107,7 @@
     <canvas id="plot"></canvas>
     <div class="vals" id="vals"></div>
     <div class="legend"><span><i></i>Dein Verlauf</span><span id="legTarget"><i class="t"></i>So wäre es sehr gut</span><span><i class="g"></i>Schleifpunkt</span><span id="legWhere" hidden><i class="w"></i>hier</span></div>
-    <div class="fbmark"><button class="chip" id="markTher" disabled>☆ Für Logopäde</button></div>
+    <div class="fbmark"><button class="chip" id="markTher" disabled>☆ Speichern</button></div>
     <div class="row"><button class="btn" id="again">Nochmal versuchen</button><button class="btn" id="next">Überspringen ▸</button></div>
   </section>
 
@@ -125,8 +128,7 @@
     <h2 style="margin:14px 0 4px">Übungsprotokoll</h2>
     <div class="small" id="logInfo"></div>
     <div id="logWarn" class="banner" hidden></div>
-    <div class="logtop"><label class="small" style="margin:0;font-weight:400"><input type="checkbox" id="logOnlyMarked"> nur „Für Logopäde“</label></div>
-    <div class="row"><button class="btn primary" id="zipMake">Markierte als ZIP exportieren</button></div>
+    <div class="row"><button class="btn primary" id="zipMake">Alle als ZIP exportieren</button></div>
     <div id="zipOut" hidden style="margin-top:10px"><div class="row"><a class="btn" id="zipLink">ZIP speichern</a><button class="btn" id="zipShare" hidden>Teilen …</button></div><div class="small" id="zipInfo" style="margin-top:6px"></div></div>
     <div id="logList" style="margin-top:10px"></div>
   </section>
@@ -157,24 +159,37 @@
    WÖRTER (Standardliste, im Browser änderbar) – "|" trennt Silben
    ========================================================================== */
 const WORDS_DEFAULT = [
-  '# Silben mit zwei Mitlauten am Anfang (CD)',
-  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo', 'Schlie', 'Gra', 'Troll', 'Bli', 'Schla', 'Klee', 'Zwie', 'Trau', 'Blei', 'Flur',
-  'Pra', 'Kra', 'Gri', 'Kla', 'Plu', 'Fli', 'Pri', 'Bra', 'Dru', 'Gla', 'Spri', 'Stra', 'Schnei', 'Schwa', 'Spie', 'Stau', 'Schra', 'Kno', 'Pfla', 'Zwa',
+  '# Silben aus der CD (zwei Mitlaute am Anfang)',
+  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo',
+  'Schlie', 'Gra', 'Troll', 'Zwei',
   '# Wörter aus der CD „Antwort mit einem Wort“ (erste Silbe dehnen)',
-  'Ber|lin', 'Milch', 'Zwei', 'Rei|fen', 'Vier', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch', 'Sat|tel', 'Brü|der', 'Schei|ne',
-  '# Einsilbige Wörter',
-  'Brot', 'Drei', 'Frau', 'Glas', 'Gras', 'Kran', 'Klang', 'Plan', 'Preis', 'Schloss', 'Schlaf', 'Schnee', 'Schwan', 'Spiel', 'Stein', 'Stern', 'Traum', 'Zwerg', 'Wien', 'Haus',
-  'Fisch', 'Tisch', 'Hand', 'Mund', 'Nacht', 'Land', 'Eis', 'Arm', 'Obst', 'Mut',
-  '# Zweisilbige Wörter, Anfang stimmhaft',
-  'Ma|ma', 'Na|se', 'Lam|pe', 'Ro|se', 'Was|ser', 'Gar|ten', 'Wol|ke', 'Ho|nig', 'Mu|sik', 'Mon|tag', 'Mut|ter', 'Va|ter', 'Bru|der', 'Lie|be', 'Re|gen', 'Mor|gen',
-  '# Zweisilbige Wörter, Anfang stimmlos',
-  'Kat|ze', 'Piz|za', 'Ki|no', 'Fens|ter', 'Fei|er', 'Kaf|fee', 'Kü|che', 'Tee|kan|ne', 'Zu|cker', 'Sup|pe',
-  'Schu|le', 'Schlüs|sel', 'Spa|ghet|ti', 'Stra|ße', 'Fa|mi|lie', 'Pa|pier', 'Tür|me', 'Ku|chen',
-  '# Zweisilbige Wörter, Anfang mit Vokal',
-  'Au|to', 'O|fen', 'In|sel', 'En|te', 'O|ma', 'O|pa', 'Ap|fel', 'Eu|ro', 'Eng|land', 'Un|ter',
-  '# Drei- und mehrsilbige Wörter',
-  'Ba|na|ne', 'To|ma|te', 'Te|le|fon', 'Com|pu|ter', 'Scho|ko|la|de', 'Kar|tof|fel', 'Schmet|ter|ling', 'Ge|burts|tag', 'Wo|chen|en|de', 'U|ni|ver|si|tät', 'Stu|di|um',
-  'Wirt|schaft', 'Ös|ter|reich', 'Prü|fung', 'Be|wer|bung', 'Don|ners|tag', 'Mitt|woch', 'Frei|tag', 'Sams|tag', 'Ja|nu|ar', 'Fe|bru|ar', 'Os|na|brück', 'Han|no|ver', 'Ham|burg',
+  'Ber|lin', 'Milch', 'Rei|fen', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch',
+  'Sat|tel', 'Brü|der', 'Schei|ne',
+  '# Anfang mit Vokal (weich einsetzen, keine Luft davor)',
+  'A|bend|es|sen', 'A|me|ri|ka', 'Ar|beits|platz', 'Au|to|bahn', 'Au|gust', 'Är|ger|nis', 'E|le|fant', 'E|ner|gie', 'Eich|hörn|chen', 'Ein|kaufs|wa|gen',
+  'Eu|ro|pa', 'I|ta|li|en', 'In|for|ma|ti|on', 'Im|biss|bu|de', 'O|li|ven|öl', 'Or|ches|ter', 'Ost|see|in|sel', 'Ö|ko|no|mie', 'Ü|ber|ra|schung', 'Ü|bungs|heft',
+  'Un|ter|neh|men', 'Um|welt|schutz', 'Ur|laubs|rei|se',
+  '# Anfang mit m, n, l, r, w, j, s (stimmhaft)',
+  'Ma|ra|thon', 'Me|di|zin', 'Mo|tor|rad', 'Mu|se|um', 'Mit|tags|pau|se', 'Na|tur|schutz', 'Nach|bar|schaft', 'No|vem|ber', 'Neu|jahrs|tag', 'Nürn|berg',
+  'La|bor', 'Le|bens|mit|tel', 'Li|mo|na|de', 'Lö|wen|zahn', 'Lu|xem|burg', 'Re|gen|bo|gen', 'Rei|se|pass', 'Ro|bo|ter', 'Ru|der|boot', 'Renn|rad|tour',
+  'Wan|der|weg', 'Wech|sel|geld', 'Weih|nach|ten', 'Wis|sen|schaft', 'Was|ser|fall', 'Ja|nu|ar', 'Jo|ghurt', 'Ju|gend|her|ber|ge', 'Sa|la|mi', 'Sei|fen|bla|se',
+  'Son|nen|un|ter|gang', 'Si|cher|heit',
+  '# Anfang mit b, d, g',
+  'Bal|kon', 'Bä|cke|rei', 'Bi|bli|o|thek', 'Blu|men|strauß', 'Brief|kas|ten', 'Bü|ro|stuhl', 'Bar|ce|lo|na', 'Dach|bo|den', 'Di|no|sau|ri|er', 'Don|ner|wet|ter',
+  'Dra|chen|flie|ger', 'Dusch|vor|hang', 'Gar|di|ne', 'Ge|mü|se|sup|pe', 'Ge|schich|te', 'Gi|tar|re', 'Glück|wunsch', 'Gold|fisch', 'Gum|mi|bär|chen', 'Groß|el|tern',
+  '# Anfang mit p, t, k',
+  'Pa|pa|gei', 'Pa|ra|dies', 'Pin|gu|in', 'Po|li|zei', 'Pul|lo|ver', 'Pfann|ku|chen', 'Pflau|men|ku|chen', 'Ta|schen|lam|pe', 'Ten|nis|ball', 'The|a|ter',
+  'Tor|wart', 'Trep|pen|haus', 'Tram|po|lin', 'Kän|gu|ru', 'Ka|me|ra', 'Kin|der|gar|ten', 'Ko|ral|le', 'Kro|ko|dil', 'Kühl|schrank', 'Kas|ta|nie',
+  'Klei|der|schrank', 'Kno|blauch', 'Kreuz|wort|rät|sel',
+  '# Anfang mit f, sch, s, h, z',
+  'Feu|er|wehr', 'Flug|ha|fen', 'Fuß|ball|spiel', 'Frei|bad', 'Früh|stück', 'Fahr|rad|helm', 'Schau|kel', 'Schne|cke', 'Schorn|stein', 'Schwimm|bad',
+  'Schreib|tisch', 'Schlaf|an|zug', 'Schmet|ter|ling', 'Spa|zier|gang', 'Sport|platz', 'Stra|ßen|bahn', 'Stun|den|plan', 'Strand|korb', 'Spring|brun|nen', 'Ha|fen|stadt',
+  'Hub|schrau|ber', 'Him|beer|eis', 'Ho|tel|zim|mer', 'Hand|tuch', 'Zahn|bürs|te', 'Zi|tro|ne', 'Zir|kus|zelt', 'Zwie|bel|ku|chen', 'Qual|le', 'Quark|bröt|chen',
+  '# Lange Wörter (vier und mehr Silben)',
+  'Ge|burts|tags|ku|chen', 'Ei|sen|bahn|brü|cke', 'Ka|ta|stro|phe', 'Ma|the|ma|tik', 'Kon|di|to|rei', 'Ver|ant|wor|tung', 'Schorn|stein|fe|ger', 'Mi|kro|fon', 'A|po|the|ke', 'Te|le|fon|zel|le',
+  'Wo|chen|markt', 'Fe|ri|en|woh|nung', 'Ak|ti|en|markt', 'U|ni|ver|si|tät', 'Ös|ter|reich', 'Wirt|schafts|stu|di|um', 'Fit|ness|stu|di|o', 'Lauf|schu|he', 'Schwimm|bril|le', 'Ge|sund|heit',
+  '# Einsilbige Wörter (schwierige Anfänge)',
+  'Strand', 'Pflicht', 'Knopf', 'Zweig', 'Schritt', 'Kreis', 'Blitz', 'Quatsch', 'Sprung', 'Glück',
 ].join('\n');
 
 
@@ -198,26 +213,27 @@ const LIMITS = {
   SLOW_MIN: 1.0,            // ab 1 s gilt es als gedehnt   [normal gesprochene Silben auf der CD: 0,53–0,82 s]
   SLOW_MAX: 4.5,            // erst über 4,5 s „zu lang“
   WHOLE_WORD_SEC: 3.0,      // mehrsilbiges Wort: über 3 s am Stück ohne normalen Rest = ganzes Wort gedehnt
-  TOO_FAST_FRACTION: 0.5,   // unter 50 % der Mindestdauer gilt es als „zu schnell“ (fast normales Tempo)
-  SHORT_HINT: false,        // „Zu kurz gedehnt“ melden? Aus: Ob 0,6 oder 0,8 s ist nicht entscheidend, es zählt der weiche Verlauf.
-                            // Gemeldet wird nur „Fast normales Sprechtempo“ (Dehnung unter 50 % von SLOW_MIN, also unter 0,5 s).
+  TOO_FAST_FRACTION: 0.6,   // unter 60 % der Mindestdauer (0,6 s) gilt es als „zu schnell“ (fast normales Tempo)   [vorher 50 %]
+  SHORT_HINT: true,         // „Etwas kurz gedehnt“ melden (nur „Fast“, nicht „Nochmal“) …
+  SHORT_MIN_SEC: 0.8,       // … unter dieser Dauer. Bewusst unter SLOW_MIN: 0,8 s und mehr ist ok, es zählt der weiche Verlauf.
+                            // [normal gesprochene Silben auf der CD: 0,53–0,82 s, gedehnte: 1,5–2,7 s]
   // --- Klang und Rest des Wortes ---
   REST_MIN_SEC: 0.25,       // mehrsilbige Wörter: Rest mindestens so lang pro weiterer Silbe (s)
   REST_FLUX_MIN: 45,        // … und mit so viel Klangänderung (dB/s, reine Klangfarbe)
   REST_SYL_MAX_SEC: 0.9,    // … aber höchstens so lang pro Silbe (sonst „Zeitlupe“)
   BREAK_FAIL_SEC: 0.5,      // Stille mitten im Wort ab so vielen Sekunden = abgesetzt
   // --- Lautstärkeverlauf (nur stimmhafte Laute der Dehnung) ---
-  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +2,9]
+  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,1 (Milch), sonst unter −0,7]
   END_FADE_DB: -3,          // Ende so viel leiser als die Mitte …                         [CD: kleinster Wert +1,3]
   SLOPE_FADE: -2,           // … und der Verlauf fällt um mehr als so viele dB pro s       [CD: kleinster Wert +2,8]
-  SLOPE_MIN: 1.0,           // Lautstärke muss mindestens so viel pro s ansteigen (null = nicht prüfen)
-  SLOPE_RISING: 1.5,        // ab so viel Anstieg wird „steigt sanft an“ gelobt
+  SLOPE_MIN: 2.5,           // Lautstärke muss mindestens so viel pro s ansteigen (null = nicht prüfen)   [CD: kleinster Wert 3,1; vorher 1,0]
+  SLOPE_RISING: 3.0,        // ab so viel Anstieg wird „steigt sanft an“ gelobt
   // --- Stimmführung (nur Dehnung) ---
   PITCH_STEPS_MAX: 0,       // erlaubte Tonsprünge (> 3 Halbtöne, dauerhaft)               [CD: 0]
-  PITCH_WOBBLE_MAX: 0.18,   // Wackeln der Tonhöhe höchstens (Halbtöne)                    [CD: max 0,12]
-  PITCH_DRIFT_MIN_ST: -5.5, // Absinken der Tonhöhe zum Ende (Luft wird knapp), Halbtöne    [CD: kleinster Wert −3,7]
+  PITCH_WOBBLE_MAX: 0.16,   // Wackeln der Tonhöhe höchstens (Halbtöne)                    [CD: max 0,14; vorher 0,18]
+  PITCH_DRIFT_MIN_ST: -4.5, // Absinken der Tonhöhe zum Ende (Luft wird knapp), Halbtöne    [CD: kleinster Wert −3,7; vorher −5,5]
   VOICE_BREAK_MAX_SEC: 0.2, // Stimme setzt länger als so viele s aus = Stimmabbruch        [CD: max 0,18]
-  ROUGH_MAX: 0.8,           // Ruckeln der Lautstärke höchstens (dB)                       [CD: max 0,50]
+  ROUGH_MAX: 0.65,          // Ruckeln der Lautstärke höchstens (dB)                       [CD: max 0,52; vorher 0,8]
   // --- Luft vor dem Laut (nur Wörter mit Vokal/stimmhaftem Anfang, Schalter „Luft-Check“) ---
   AIR_MIN_SEC: 0.25,        // Hinweis erst ab so viel Luft vor der Stimme (s)              [CD: 0,00–0,07 s]
   AIR_EXTRA_SEC: 0.15,      // … und mindestens so viel mehr als bei der Vorlage (s)
@@ -227,7 +243,7 @@ const LIMITS = {
   INHALE_HINT_MIN_SEC: 0.2, // erst ab so langem hörbarem Einatmen direkt vor dem Wort (s)
 };
 // Nachsichtigere Stufe („normal“): überschreibt einzelne Werte von oben
-const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, START_HARD_DB: 7, SLOPE_MIN: null,
+const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5,
   PITCH_STEPS_MAX: 1, PITCH_WOBBLE_MAX: 0.3, PITCH_DRIFT_MIN_ST: -8, VOICE_BREAK_MAX_SEC: 0.35, ROUGH_MAX: 1.2, AIR_MIN_SEC: 0.35, AIR_EXTRA_SEC: 0.25, INHALE_HINT: false };
 const LIMITS_STRICT = Object.assign({}, LIMITS);   // Sicherungskopie der strengen Werte
 function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === 'normal' ? LIMITS_NORMAL : {}); }
@@ -247,8 +263,11 @@ const SETTINGS = {
   INHALE_DIP_WINDOW_SEC: 0.3,  // … Einbruch in den letzten so vielen s vor der Stimme
   INHALE_GAP_MAX_SEC: 0.5,     // oder: Rauschen endet höchstens so lange vor dem Wort (mit Pause dazwischen)
   AIR_START_CLASSES: 'VNLRZ',  // Luft-Check standardmäßig an bei Anfang Vokal, m/n, l, r, w/j/s (stimmhaft); b/d/g aus (Verschluss)
-  LOG_KEEP_UNMARKED: 1000,
-  LOG_EXPORT_WARN_DAYS: 5,     // Hinweis, wenn markierte Versuche älter als so viele Tage noch nicht exportiert sind     // Protokoll: so viele nicht markierte Versuche behalten (markierte werden nie gelöscht)
+  LIVE_WINDOW_SEC: 4,          // Live-Graph: so viele Sekunden sichtbar (danach läuft er mit)
+  LIVE_PITCH: true,            // Live-Graph: Tonhöhe als dünne Linie zusätzlich zur Lautstärke
+  LIVE_PITCH_RANGE_ST: 12,     // … sichtbarer Tonhöhenbereich (Halbtöne, um die eigene Stimmlage zentriert)
+  LIVE_FLOOR_DB: 6,            // … Lautstärke erst ab so vielen dB über dem Grundrauschen zeichnen
+  LOG_EXPORT_WARN_DAYS: 5,     // Hinweis, wenn gespeicherte Versuche älter als so viele Tage noch nicht exportiert sind
   PITCH_MIN_HZ: 70, PITCH_MAX_HZ: 400, VOICED_MIN_R: 0.55, VOICED_GAP_SEC: 0.06, VOICED_MIN_SEC: 0.5, PROFILE_TRIM_DB: 15, YIN_THRESHOLD: 0.15, PITCH_STEP_ST: 3, PITCH_SKIP_SEC: 0.2, PITCH_SKIP_END_SEC: 0.2,
   REGION_START_DB: 14, REGION_HOLD_DB: 8, REGION_EDGE_DB: 5, REGION_EDGE_SEC: 1.5, REGION_GAP_SEC: 0.4, REGION_MIN_SEC: 0.2, REGION_PAD_SEC: 0.3,   // Wort in der Aufnahme finden
   NOISE_REF_SEC: 0.5,          // Grundrauschen aus den ersten 0,5 s der Aufnahme
@@ -267,7 +286,8 @@ const SETTINGS = {
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
-                set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* gesperrt */ } } };
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* gesperrt */ } },
+                del(k) { try { localStorage.removeItem(k); } catch (e) { /* gesperrt */ } } };
 const showBanner = (m) => { $('banner').textContent = m; $('banner').hidden = !m; };
 // Aufnahme-Bedienelemente: Hauptseite oder Testmodus
 const UI_MAIN = { btn: 'rec', status: 'status', meter: 'meter', wrap: 'meterWrap', base: '', idle: '● Sprechen', mode: 'main' };
@@ -291,7 +311,14 @@ const parseWords = (txt) => txt.split('\n').map((l) => l.trim()).filter((l) => l
 let airPref = {}; try { airPref = JSON.parse(store.get('dehn_air', '{}')) || {}; } catch (e) { airPref = {}; }
 const airDefault = (w) => { const p = wordPhones(w.text)[0]; return !!p && SETTINGS.AIR_START_CLASSES.includes(p.c); };
 const airOn = (w) => (w.text in airPref ? !!airPref[w.text] : airDefault(w));
-function loadWords() { words = parseWords(store.get('dehn_words', WORDS_DEFAULT)); if (!words.length) words = parseWords(WORDS_DEFAULT); }
+// Gespeicherte Liste = unveränderte alte Standardliste? Dann verwerfen, damit neue Wörter ankommen (Prüfsumme der alten Listen)
+const WORDS_OLD_DEFAULTS = ['1qyy3ob:1352'];
+const wordsHash = (s) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36) + ':' + s.length; };
+function saveWordsText(txt) { if (txt.trim() === WORDS_DEFAULT.trim() || WORDS_OLD_DEFAULTS.includes(wordsHash(txt))) store.del('dehn_words'); else store.set('dehn_words', txt); }
+function loadWords() {
+  const st = store.get('dehn_words', null); if (st != null && WORDS_OLD_DEFAULTS.includes(wordsHash(st))) store.del('dehn_words');
+  words = parseWords(store.get('dehn_words', WORDS_DEFAULT)); if (!words.length) words = parseWords(WORDS_DEFAULT);
+}
 function nextWord() {
   if (!deck.length) {
     deck = words.map((_, i) => i);
@@ -314,6 +341,37 @@ $('airBtn').addEventListener('click', () => {
   renderWord(); setStatus(v ? `Luft-Check für „${cur.text}“ an: Hinweis, wenn vor der Stimme Luft entweicht.` : `Luft-Check für „${cur.text}“ aus.`);
 });
 $('sylBtn').addEventListener('click', () => { showSyl = !showSyl; store.set('dehn_syl', showSyl ? '1' : '0'); renderWord(); });
+// Live-Graph beim Sprechen (Lautstärke wie im Ergebnis-Graph, dazu die Tonhöhe)
+let liveOn = store.get('dehn_live', '0') === '1';
+function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); $('liveBtn').textContent = liveOn ? 'Live ✓' : 'Live'; }
+$('liveBtn').addEventListener('click', () => { liveOn = !liveOn; store.set('dehn_live', liveOn ? '1' : '0'); renderLiveBtn(); if (!liveOn) $('live').hidden = true;
+  setStatus(liveOn ? 'Live-Graph an: Beim Sprechen siehst du Lautstärke (blau) und Tonhöhe (lila).' : 'Live-Graph aus.'); });
+renderLiveBtn();
+function drawLive(L) {
+  const c = $('live'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; if (!W) return;
+  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim(), top = 8, yb = H - 18;
+  const last = L.pts.length ? L.pts[L.pts.length - 1].t : 0, win = SETTINGS.LIVE_WINDOW_SEC, t0 = Math.max(0, last - win);
+  const X = (t) => ((t - t0) / win) * W;
+  g.strokeStyle = col('--line'); g.lineWidth = 1; g.beginPath(); g.moveTo(0, yb); g.lineTo(W, yb); g.stroke();
+  g.fillStyle = col('--muted'); g.font = '11px system-ui'; g.textAlign = 'center';
+  for (let s = Math.ceil(t0); s <= t0 + win; s++) g.fillText(s + ' s', clamp(X(s), 12, W - 12), H - 4);
+  g.font = '600 11px system-ui'; g.textAlign = 'left'; g.fillStyle = col('--accent'); g.fillText('Lautstärke', 2, top + 4);
+  if (SETTINGS.LIVE_PITCH) { g.fillStyle = '#8b5cf6'; g.fillText('Tonhöhe', 2 + g.measureText('Lautstärke').width + 10, top + 4); }
+  if (!L.pts.length) return;
+  // Lautstärke (blau), linear auf den bisher höchsten Wert normiert wie im Ergebnis-Graph
+  g.strokeStyle = col('--accent'); g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); let st = false;
+  for (const p of L.pts) { if (p.t < t0) continue; const y = yb - clamp(p.a / (L.amax || 1), 0, 1.05) / 1.05 * (yb - top); if (!st) { g.moveTo(X(p.t), y); st = true; } else g.lineTo(X(p.t), y); }
+  g.stroke();
+  if (!SETTINGS.LIVE_PITCH) return;
+  // Tonhöhe (lila), in Halbtönen um den Median der eigenen Stimme
+  const fs = L.pts.filter((p) => p.f > 0).map((p) => p.f); if (fs.length < 3) return;
+  const mid = 12 * Math.log2(percentile(fs, 50)), R = SETTINGS.LIVE_PITCH_RANGE_ST, Yp = (f) => (top + yb) / 2 - clamp((12 * Math.log2(f) - mid) / R, -0.5, 0.5) * (yb - top);
+  g.strokeStyle = '#8b5cf6'; g.lineWidth = 2; g.beginPath(); let prev = null;
+  for (const p of L.pts) { if (p.t < t0) { prev = null; continue; } if (!(p.f > 0)) { prev = null; continue; } const x = X(p.t), y = Yp(p.f); if (prev && p.t - prev < 0.08) g.lineTo(x, y); else g.moveTo(x, y); prev = p.t; }
+  g.stroke();
+}
 
 // ---------- Aufnahme mit Selbst-Stopp ----------
 let ac = null, micStream = null, rec = null;
@@ -349,17 +407,26 @@ async function startRecording() {
   const ctx = ctx0; try { await resumed; } catch (e) { /* weiter */ }
   const src = ctx.createMediaStreamSource(micStream), hp = ctx.createBiquadFilter(), an = ctx.createAnalyser(), mute = ctx.createGain(), proc = ctx.createScriptProcessor(4096, 1, 1);
   hp.type = 'highpass'; hp.frequency.value = SETTINGS.REC_HIGHPASS_HZ;      // Brummen, Rumpeln, Tischklopfen (tiefe Frequenzen) weg
-  an.fftSize = 1024; mute.gain.value = 0; const chunks = [], t0 = performance.now();
+  an.fftSize = 2048; mute.gain.value = 0; const chunks = [], t0 = performance.now();   // 2048 Werte für die Tonhöhe, Pegel wie bisher aus den letzten 1024
   proc.onaudioprocess = (e) => { if (performance.now() - t0 >= SETTINGS.REC_SKIP_MS) chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };   // erste ~0,5 s (Klick) verwerfen
   src.connect(hp); hp.connect(an); hp.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
   rec = { mode: RU.mode, phase: 'arm', t0, chunks, nodes: [src, hp, proc, mute], sr: ctx.sampleRate, base: [], voiceMs: 0, silenceMs: 0, voicedTotal: 0, speakStart: 0, last: performance.now(), baseDb: -70 };
+  const live = liveOn && rec.mode === 'main' ? { pts: [], amax: 0, start: 0 } : null;
+  $('live').hidden = !live; if (live) drawLive(live);
   setRecUI('arm'); setStatus('Kurz still sein …');
   const buf = new Float32Array(an.fftSize), thr = { arm: SETTINGS.REC_ARM_MS, noVoice: 20000, silence: SETTINGS.REC_SILENCE_MS, minVoice: SETTINGS.REC_MIN_VOICE_MS, maxSpeak: SETTINGS.REC_MAX_SPEAK_MS };
   const loop = () => {
     if (!rec) return;
     const now = performance.now(), dtMs = now - rec.last; rec.last = now;
-    an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
-    const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-6), el = now - rec.t0;
+    an.getFloatTimeDomainData(buf); let s = 0; const nLvl = 1024; for (let i = buf.length - nLvl; i < buf.length; i++) s += buf[i] * buf[i];
+    const db = 20 * Math.log10(Math.sqrt(s / nLvl) + 1e-6), el = now - rec.t0;
+    if (live && rec.phase !== 'arm') {                                 // Live-Graph ab „Jetzt sprechen“
+      if (!live.start) live.start = now;
+      const on = db > rec.baseDb + SETTINGS.LIVE_FLOOR_DB, a = on ? Math.pow(10, db / 20) : 0;
+      const f = on && SETTINGS.LIVE_PITCH ? yinPitch(buf, 0, rec.sr, SETTINGS) : 0;
+      live.pts.push({ t: (now - live.start) / 1000, a, f }); if (a > live.amax) live.amax = a;
+      drawLive(live);
+    }
     $(RU.meter).style.width = clamp((db + 60) / 50, 0, 1) * 100 + '%';
     if (rec.phase === 'arm') {
       if (el >= SETTINGS.REC_SKIP_MS) rec.base.push(db);              // Klick nicht in die Rauschmessung
@@ -391,7 +458,7 @@ async function finishRecording() {
     if (r.mode === 'test') { setRecUI('idle'); testFromRecording(smp); return; }
     const res = evaluateRecording(smp, cur);
     showResult(res.t, res.j);
-    logSave(res, cur);                                                 // ins Übungsprotokoll
+    logPrepare(res, cur);                                              // nur vormerken, gespeichert wird erst per „☆ Speichern“
   } catch (e) { console.error(e); showBanner('Auswertung fehlgeschlagen: ' + (e.message || e)); }
   setRecUI('idle');
 }
@@ -561,7 +628,7 @@ function drawPlot(t, j, word, ch, marks, markT) {
 window.addEventListener('resize', () => { if (lastResult && !$('screenFb').hidden) drawPlot(lastResult.t, lastResult.j, lastResult.word, lastResult.ch, lastResult.j.pass ? new Set() : lastResult.marks, lastResult.markT); });
 
 // ---------- Übungsprotokoll: jeder Versuch lokal im Browser (IndexedDB), nichts verlässt das Gerät ----------
-let dbP = null, lastSave = null, curLogId = null;
+let dbP = null, lastSave = null, curLogId = null, pendingRec = null;
 function db() {
   if (!dbP) dbP = new Promise((res, rej) => {
     const r = indexedDB.open('dehnuebung', 2);
@@ -590,29 +657,34 @@ function wavBytes(x, sr) {
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(clamp(x[i] * g, -1, 1) * 32767), true);
   return b;
 }
-function logSave(res, word) {
+function logPrepare(res, word) {   // Versuch nur im Speicher halten; in die Datenbank kommt er erst über „☆ Speichern“
   const { t, j } = res, bad = j.items.filter((i) => !i.ok), p = (t.valid && t.profile) || {};
-  const rec = {
+  pendingRec = {
     ts: Date.now(), word: word.parts.join('|'), level: j.level || (j.pass ? 'gut' : 'nochmal'),
     hint: bad[0] ? TITLES[bad[0].key] || '' : '', text: bad.map((i) => i.text).join(' | '),
     values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
-    airCheck: !!j.airCheck, strict: $('strictness').value, forTherapist: false, wav: wavBytes(res.audio, ANALYSIS_SR),
+    airCheck: !!j.airCheck, strict: $('strictness').value, forTherapist: true, audio: res.audio,
   };
-  curLogId = null; $('markTher').disabled = true;
-  lastSave = tx('readwrite', (s) => s.add(rec)).then(async (id) => {
-    curLogId = id; $('markTher').disabled = false;
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }
-    const keep = SETTINGS.LOG_KEEP_UNMARKED;                          // alte, nicht markierte Versuche aufräumen
-    if (keep != null) { const all = (await logAll()).filter((r) => !r.forTherapist); for (const r of all.slice(0, Math.max(0, all.length - keep))) await logDel(r.id); }
-    return id;
-  }).catch((e) => { console.warn(e); showBanner('Versuch konnte nicht gespeichert werden (Speicher voll oder gesperrt).'); });
+  curLogId = null; logMarkReset(); $('markTher').disabled = false;
 }
-function logMarkReset() { const b = $('markTher'); b.classList.remove('on'); b.textContent = '☆ Für Logopäde'; }
+function logMarkReset() { const b = $('markTher'); b.classList.remove('on'); b.textContent = '☆ Speichern'; }
 $('markTher').addEventListener('click', async () => {
-  if (curLogId == null) return; const r = await logGet(curLogId); if (!r) return;
-  r.forTherapist = !r.forTherapist; await logPut(r);
-  const b = $('markTher'); b.classList.toggle('on', r.forTherapist); b.textContent = r.forTherapist ? '★ Für Logopäde' : '☆ Für Logopäde';
+  const b = $('markTher'); b.disabled = true;
+  try {
+    if (curLogId == null) {                                           // speichern
+      if (!pendingRec) return;
+      const { audio, ...r } = pendingRec; r.wav = wavBytes(audio, ANALYSIS_SR);
+      lastSave = tx('readwrite', (s) => s.add(r)); curLogId = await lastSave;
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }
+      b.classList.add('on'); b.textContent = '★ Gespeichert';
+    } else {                                                          // wieder entfernen
+      await logDel(curLogId); curLogId = null; logMarkReset();
+    }
+  } catch (e) { console.warn(e); showBanner('Versuch konnte nicht gespeichert werden (Speicher voll oder gesperrt).'); }
+  finally { b.disabled = false; }
 });
+// Einmal beim Start: alles löschen, was nicht ausdrücklich gespeichert wurde (ältere Versionen haben jeden Versuch abgelegt)
+async function logCleanup() { try { for (const r of await logAll()) if (!r.forTherapist) await logDel(r.id); } catch (e) { console.warn(e); } }
 
 // Liste
 const two = (n) => String(n).padStart(2, '0');
@@ -625,13 +697,13 @@ function play(r) {
   player = new Audio(URL.createObjectURL(new Blob([r.wav], { type: 'audio/wav' }))); player.play().catch((e) => showBanner('Abspielen nicht möglich: ' + e.message));
 }
 async function renderLog() {
-  const all = (await logAll()).reverse(), marked = all.filter((r) => r.forTherapist), only = $('logOnlyMarked').checked, list = only ? marked : all;
-  $('logInfo').textContent = `${all.length} Versuche gespeichert, ${marked.length} für Logopäde markiert. Alles bleibt nur auf diesem Gerät.`;
-  const old = marked.filter((r) => !r.exportedAt && Date.now() - r.ts > SETTINGS.LOG_EXPORT_WARN_DAYS * 864e5);
-  $('logWarn').hidden = !old.length; $('logWarn').textContent = old.length ? `${old.length} markierte Versuche sind älter als ${SETTINGS.LOG_EXPORT_WARN_DAYS} Tage und noch nicht exportiert. Jetzt als ZIP sichern, damit sie nicht verloren gehen.` : '';
-  $('zipMake').disabled = !marked.length; $('zipMake').textContent = `Markierte als ZIP exportieren (${marked.length})`;
+  const list = (await logAll()).filter((r) => r.forTherapist).reverse();
+  $('logInfo').textContent = `${list.length} Versuche gespeichert. Gespeichert wird nur, was du nach dem Sprechen mit „☆ Speichern“ sicherst. Alles bleibt nur auf diesem Gerät.`;
+  const old = list.filter((r) => !r.exportedAt && Date.now() - r.ts > SETTINGS.LOG_EXPORT_WARN_DAYS * 864e5);
+  $('logWarn').hidden = !old.length; $('logWarn').textContent = old.length ? `${old.length} gespeicherte Versuche sind älter als ${SETTINGS.LOG_EXPORT_WARN_DAYS} Tage und noch nicht exportiert. Jetzt als ZIP sichern, damit sie nicht verloren gehen.` : '';
+  $('zipMake').disabled = !list.length; $('zipMake').textContent = `Alle als ZIP exportieren (${list.length})`;
   const box = $('logList'); box.textContent = '';
-  if (!list.length) { box.textContent = only ? 'Noch nichts markiert.' : 'Noch keine Versuche.'; return; }
+  if (!list.length) { box.textContent = 'Noch nichts gespeichert.'; return; }
   for (const r of list.slice(0, 300)) {
     const d = document.createElement('div'); d.className = 'logitem';
     const pb = document.createElement('button'); pb.className = 'ib'; pb.textContent = '▶'; pb.setAttribute('aria-label', 'Abspielen'); pb.addEventListener('click', () => play(r));
@@ -640,17 +712,14 @@ async function renderLog() {
     const lv = document.createElement('span'); lv.className = 'lv ' + r.level; lv.textContent = LEVEL_TEXT[r.level] + (r.hint ? ' – ' + r.hint : ''); l1.append(lv);
     const l2 = document.createElement('div'); l2.className = 'l2'; l2.textContent = `${dStr(r.ts)} ${tStr(r.ts).slice(0, 5)} · ${valsShort(r)}`;
     info.append(l1, l2);
-    const mb = document.createElement('button'); mb.className = 'ib' + (r.forTherapist ? ' on' : ''); mb.textContent = r.forTherapist ? '★' : '☆'; mb.setAttribute('aria-label', 'Für Logopäde');
-    mb.addEventListener('click', async () => { r.forTherapist = !r.forTherapist; await logPut(r); renderLog(); });
     const db2 = document.createElement('button'); db2.className = 'ib'; db2.textContent = '✕'; db2.setAttribute('aria-label', 'Löschen');
     db2.addEventListener('click', async () => { if (confirm('Diesen Versuch löschen?')) { await logDel(r.id); renderLog(); } });
-    d.append(pb, info, mb, db2); box.append(d);
+    d.append(pb, info, db2); box.append(d);
   }
   if (list.length > 300) { const m = document.createElement('div'); m.className = 'small'; m.textContent = `… und ${list.length - 300} ältere`; box.append(m); }
 }
 $('openLog').addEventListener('click', () => { show('screenLog'); $('zipOut').hidden = true; renderLog(); });
 $('logBack').addEventListener('click', () => show('screenSet'));
-$('logOnlyMarked').addEventListener('change', renderLog);
 
 // ZIP (ohne Kompression, Audio lässt sich ohnehin kaum packen) mit CRC32
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -700,7 +769,7 @@ $('zipMake').addEventListener('click', async () => {
   $('zipShare').hidden = !zipFile; $('zipOut').hidden = false;
   $('zipInfo').textContent = `${marked.length} Aufnahmen + versuche.csv · ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB`;
 });
-$('zipShare').addEventListener('click', () => { if (zipFile) navigator.share({ files: [zipFile], title: 'Dehnübung – Aufnahmen für Logopäde' }).then(markExported).catch(() => { /* abgebrochen */ }); });
+$('zipShare').addEventListener('click', () => { if (zipFile) navigator.share({ files: [zipFile], title: 'Dehnübung – gespeicherte Aufnahmen' }).then(markExported).catch(() => { /* abgebrochen */ }); });
 $('zipLink').addEventListener('click', () => { setTimeout(markExported, 500); });
 
 
@@ -833,8 +902,8 @@ $('testClear').addEventListener('click', async () => { if (!testItems.length || 
 // ---------- Einstellungen ----------
 $('gear').addEventListener('click', () => { $('wordsText').value = store.get('dehn_words', WORDS_DEFAULT); show('screenSet'); });
 $('back').addEventListener('click', () => show('screenMain'));
-$('saveWords').addEventListener('click', () => { store.set('dehn_words', $('wordsText').value); loadWords(); deck = []; nextWord(); });
-$('resetWords').addEventListener('click', () => { store.set('dehn_words', WORDS_DEFAULT); $('wordsText').value = WORDS_DEFAULT; loadWords(); deck = []; });
+$('saveWords').addEventListener('click', () => { saveWordsText($('wordsText').value); loadWords(); deck = []; nextWord(); });
+$('resetWords').addEventListener('click', () => { store.del('dehn_words'); $('wordsText').value = WORDS_DEFAULT; loadWords(); deck = []; });
 $('shuffle').addEventListener('change', () => { deck = []; });
 $('strictness').value = store.get('dehn_strict', 'streng'); applyStrictness($('strictness').value);
 $('strictness').addEventListener('change', () => { store.set('dehn_strict', $('strictness').value); applyStrictness($('strictness').value); });
@@ -843,7 +912,7 @@ $('strictness').addEventListener('change', () => { store.set('dehn_strict', $('s
   const app = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   if (ios && !app && store.get('dehn_a2hs', '0') !== '1') { $('a2hs').hidden = false; store.set('dehn_a2hs', '1'); }
   $('a2hsClose').addEventListener('click', () => { $('a2hs').hidden = true; }); }
-loadWords(); nextWord(); setRecUI('idle');
+loadWords(); nextWord(); setRecUI('idle'); logCleanup();
 window.__app = { cur: () => cur, last: () => lastResult, words: () => words, logAll: () => logAll(), lastSave: () => lastSave };   // nur zum Testen
 </script>
 </body>

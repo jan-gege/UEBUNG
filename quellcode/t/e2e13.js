@@ -15,6 +15,7 @@ const waitFb=async(p)=>{ for(let i=0;i<120;i++){ await p.waitForTimeout(250); if
   for(const m of ['streng','normal']){ await p.evaluate((m)=>{ $('strictness').value=m; const L=window.__app.last(); const j=JSON.parse(JSON.stringify(L.j)); j.items.unshift({ok:false,key:'airstart',sev:'minor',text:'Luft vor dem Laut, Stimme früher einsetzen.'}); j.items.splice(1,0,{ok:false,key:'rough',sev:'minor',text:'Lautstärke ruckelt.'}); showResult(L.t,j); },m);
     console.log(`  ${m}: ${await p.locator('#fbText').innerText()}`); }
   // Export-Warnung: markierter Versuch von vor 6 Tagen
+  await p.click('#markTher'); await p.waitForTimeout(300);   // seit Dez. 2026 nur noch manuell gespeichert
   await p.evaluate(async()=>{ const r=await logGet(curLogId); r.forTherapist=true; r.ts=Date.now()-6*864e5; await logPut(r); });
   await p.evaluate(()=>show('screenSet')); await p.click('#openLog'); await p.waitForTimeout(300);
   console.log('Warnung:', await p.locator('#logWarn').isVisible() ? await p.locator('#logWarn').innerText() : '(keine)');

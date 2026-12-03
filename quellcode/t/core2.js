@@ -288,7 +288,7 @@ function judge(t, word, L) {
   const restMissing = N >= 2 && (t.restDur < L.REST_MIN_SEC * (N - 1) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3));
   if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: `Ganzes Wort gedehnt (${f(t.slowDur)} s am Stück). Nur die erste Silbe dehnen.` }); }
   else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Fast normales Sprechtempo, kaum gedehnt. ${tgt}.` });
-  else if (t.slowDur < lo && L.SHORT_HINT) items.push({ ok: false, key: 'short', text: `Zu kurz gedehnt (${f(t.slowDur)} s). ${tgt}.` });   // standardmäßig aus: die genaue Dauer ist nicht entscheidend, weich zählt
+  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz gedehnt (${f(t.slowDur, 2)} s). Für „Gut“ mindestens ${f(L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)} s.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
   else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gedehnt (${f(t.slowDur)} s). ${tgt}.` });
   else items.push({ ok: true, key: 'dur', text: `Dehnung passt (${f(t.slowDur)} s).` });
   // (Prüfung „Mundbewegung zu zackig“ entfernt: zu unzuverlässig)
