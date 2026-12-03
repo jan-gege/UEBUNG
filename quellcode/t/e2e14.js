@@ -26,6 +26,7 @@ const waitFb=async(p)=>{ for(let i=0;i<120;i++){ await p.waitForTimeout(250); if
     if(!shot && ph.startsWith('Ich höre')){ await p.waitForTimeout(1200); await p.screenshot({path:SC+'/live_rec.png'}); shot=true; console.log('Live-Canvas sichtbar während Aufnahme:', n===1); break; } }
   await waitFb(p); await p.waitForTimeout(400);
   console.log(`[${word}] ${await p.locator('#verdict').innerText()} | ${await p.locator('#fbText').innerText()}`);
+  await p.screenshot({path:SC+'/fb_live.png'});
   console.log('Vor Speichern in DB:', await p.evaluate(async()=>(await logAll()).length), '(erwartet 1)', '| Knopf:', await p.locator('#markTher').innerText());
   await p.click('#markTher'); await p.waitForTimeout(400);
   console.log('Nach Speichern:', await p.evaluate(async()=>(await logAll()).length), '(erwartet 2)', '| Knopf:', await p.locator('#markTher').innerText());
