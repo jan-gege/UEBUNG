@@ -1,4 +1,4 @@
-const R=require('./ref.js'); const fs=require('fs'); const {X,segs,sr}=R;
+const R=require('./ref.js'); const fs=require('fs'); const {segs,sr}=R; const X={silben:R.raw('silben'),antwort:R.raw('antwort')};
 const noise=X.silben.subarray(Math.floor(58.5*sr),Math.floor(60.0*sr)), noise2=X.antwort.subarray(Math.floor(52.4*sr),Math.floor(54.0*sr));
 function wav(name,parts){ const tot=parts.reduce((n,p)=>n+p.length,0), b=Buffer.alloc(44+tot*2); b.write('RIFF',0); b.writeUInt32LE(36+tot*2,4); b.write('WAVEfmt ',8); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22); b.writeUInt32LE(sr,24); b.writeUInt32LE(sr*2,28); b.writeUInt16LE(2,32); b.writeUInt16LE(16,34); b.write('data',36); b.writeUInt32LE(tot*2,40); let o=44; for(const p of parts) for(let i=0;i<p.length;i++){ b.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(p[i]*32767))),o); o+=2; } fs.writeFileSync('testset/'+name+'.wav',b); }
 const cut=(f,k)=>{const s=segs[f][k];return X[f].subarray(Math.floor(s.start*sr),Math.ceil(s.end*sr));};

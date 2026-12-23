@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12161d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dehnübung">
@@ -14,7 +15,7 @@
 <title>Dehnübung</title>
 <style>
   :root {
-    --bg: #f4f6fa; --card: #ffffff; --ink: #1b2331; --muted: #667389; --line: #dde2ea;
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1b2331; --muted: #667389; --line: #dde2ea;
     --accent: #2563eb; --accent-ink: #fff; --ok: #1b8a4b; --okbg: #e3f5ea; --bad: #c2410c; --badbg: #fdeee3; --rec: #dc2626;
     --target: #1b8a4b; --targetfill: rgba(27,138,75,.22); --fast: #a16207; --fastbg: #fdf3d6;
   }
@@ -26,39 +27,54 @@
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   main { max-width: 520px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: 12px 16px 16px; }
-  .bar { display: flex; justify-content: space-between; align-items: center; }
-  .chip { font: inherit; font-size: .9rem; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
-  .chip.on { color: var(--accent); border-color: var(--accent); }
+  /* Kopfzeile */
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 0 -6px; }
+  .bar > div { display: flex; gap: 2px; }
+  .chip { font: inherit; font-size: .88rem; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+  .chip.on { color: var(--accent); font-weight: 700; }
   section { flex: 1; display: flex; flex-direction: column; }
+  /* Wort */
   .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; }
-  .word { font-size: clamp(3rem, 18vw, 5rem); font-weight: 800; line-height: 1.1; word-break: break-word; }
+  .word { font-size: 4.5rem; font-weight: 800; line-height: 1.1; max-width: 100%; }
   .word .first { color: var(--accent); } .word .sep { color: var(--muted); font-weight: 400; padding: 0 .06em; }
   .hint { color: var(--muted); min-height: 1.4em; font-size: .95rem; }
-  .bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 8px; }
-  .status { min-height: 1.3em; color: var(--muted); font-size: .95rem; text-align: center; }
-  .meter { width: 100%; max-width: 360px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
-  .meter > div { height: 100%; width: 0; background: var(--ok); transition: width .06s linear; }
-  #rec { width: 100%; max-width: 360px; font: inherit; font-size: 1.2rem; font-weight: 700; padding: 20px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; touch-action: manipulation; }
-  #rec.listen { background: var(--ok); color: #fff; } #rec.speak { background: var(--rec); color: #fff; } #rec:disabled { opacity: .6; }
-  .fbword { text-align: center; color: var(--muted); font-size: 1rem; margin-top: 6px; }
-  .verdict { font-size: 1.4rem; font-weight: 800; padding: 10px 14px; border-radius: 12px; margin: 8px 0 6px; text-align: center; }
-  .verdict.ok { background: var(--okbg); color: var(--ok); } .verdict.bad { background: var(--badbg); color: var(--bad); } .verdict.fast { background: var(--fastbg); color: var(--fast); }
-  .vals { text-align: center; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; margin: -2px 0 8px; }
+  /* Fußleiste: auf Übungs- und Ergebnisseite dieselbe, die Knöpfe springen nie */
+  .dock { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0 6px; user-select: none; -webkit-user-select: none; }
+  .status { min-height: 1.5em; color: var(--muted); font-size: .95rem; text-align: center; margin-bottom: 14px; } .status:empty { display: none; }
+  .status.listen { color: var(--ok); font-weight: 700; font-size: 1.15rem; } .status.speak { color: var(--rec); font-weight: 700; font-size: 1.15rem; }
+  .keys { display: grid; grid-template-columns: 1fr 96px 1fr; align-items: start; text-align: center; }
+  .keys button { font: inherit; font-size: .85rem; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 0; touch-action: manipulation; }
+  .keys button:disabled { opacity: .45; }
+  .side i { display: flex; height: 76px; align-items: center; justify-content: center; font-style: normal; font-size: 1.9rem; line-height: 1; }
+  .side.on { color: #b7791f; font-weight: 700; } .side.off { visibility: hidden; }
+  #rec i { display: flex; width: 76px; height: 76px; margin: 0 auto; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(var(--lvl, 0) * 16px) var(--ring, transparent); transition: box-shadow .06s linear; }
+  #rec span, .side span { display: block; margin-top: 8px; }
+  #rec svg { width: 32px; height: 32px; fill: #fff; } #rec .stop { display: none; }
+  #rec.listen i { background: var(--ok); --ring: var(--okbg); } #rec.speak i { background: var(--rec); --ring: rgba(220,38,38,.25); }
+  #rec.speak .mic { display: none; } #rec.speak .stop { display: block; }
+  /* Pegel im Testmodus */
+  .meter { width: 100%; max-width: 360px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; } .meter > div { height: 100%; width: 0; background: var(--ok); }
+  /* Ergebnis */
+  .fbword { text-align: center; color: var(--muted); font-size: 1rem; margin-top: 4px; }
+  .verdict { font-size: 2rem; font-weight: 800; line-height: 1.2; text-align: center; } .verdict.ok { color: var(--ok); } .verdict.fast { color: var(--fast); } .verdict.bad { color: var(--bad); }
+  .fbtext { text-align: center; font-size: 1.02rem; margin: 2px auto 0; max-width: 440px; min-height: 2.9em; }
+  .fbnote { text-align: center; font-size: .9rem; color: var(--muted); }
+  .crit { display: flex; justify-content: center; margin: 8px 0 4px; }
+  .crit button { flex: 1; max-width: 84px; font: inherit; font-size: .76rem; color: var(--muted); border: 0; background: none; padding: 4px 0; cursor: pointer; }
+  .crit b { display: block; font-size: 1.15rem; line-height: 1.25; } .crit .ok b { color: var(--ok); } .crit .warn b { color: var(--fast); } .crit .bad b { color: var(--bad); }
+  .crit .warn, .crit .bad { color: var(--ink); } .crit .sel { text-decoration: underline; text-underline-offset: 3px; }
+  .plotwrap { position: relative; } #head { position: absolute; top: 14px; width: 2px; height: 174px; background: var(--ink); left: 0; pointer-events: none; }
+  canvas#plot, canvas#live { width: 100%; height: 240px; display: block; }   /* Live-Graph und Ergebnis-Graph gleich groß */
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .82rem; color: var(--muted); }
+  .legend .chip { padding: 0 8px 0 0; color: var(--accent); font-weight: 700; margin-right: auto; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 5px; }
+  .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
+  .legend i.t { height: 10px; border: 0; background: var(--targetfill); outline: 2px solid var(--target); outline-offset: -2px; border-radius: 3px; vertical-align: -1px; }
+  details { font-size: .88rem; color: var(--muted); } summary { cursor: pointer; padding: 6px 0; }
+  /* Einstellungen, Liste, Testmodus */
   .titem { border-top: 1px solid var(--line); padding: 10px 0; } .titem .nm { font-size: .85rem; color: var(--muted); word-break: break-all; }
   .titem input[type=text] { padding: 8px; margin: 6px 0; } .titem .res { font-size: .9rem; margin-top: 4px; }
-  .seg2 { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .seg2 button { font: inherit; font-size: .9rem; padding: 7px 12px; border: 0; background: var(--card); color: var(--muted); cursor: pointer; }
-  .seg2 button.on.k { background: var(--okbg); color: var(--ok); font-weight: 700; } .seg2 button.on.f { background: var(--badbg); color: var(--bad); font-weight: 700; }
   .summary { font-weight: 700; margin: 10px 0; }
-  .fbtext { min-height: 1.4em; text-align: center; font-size: .98rem; margin: 0 2px 6px; }
-  canvas#plot { width: 100%; height: 240px; display: block; }
-  canvas#live { width: 100%; height: 240px; display: block; margin-bottom: 8px; }   /* gleiche Höhe wie der Ergebnis-Graph */
-  .bar .left .chip { padding: 6px 11px; }
-  .legend { display: flex; justify-content: center; gap: 16px; font-size: .85rem; color: var(--muted); margin: 4px 0 10px; }
-  .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 6px; }
-  .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
-  .legend { flex-wrap: wrap; row-gap: 4px; }
-  .legend i.w { height: 10px; border: 0; background: rgba(234,138,40,.55); border-radius: 3px; vertical-align: -1px; }
-  .legend i.t { height: 10px; border: 0; background: var(--targetfill); outline: 2px solid var(--target); outline-offset: -2px; border-radius: 3px; vertical-align: -1px; }
   .row { display: flex; gap: 10px; } .row button { flex: 1; }
   button.btn { font: inherit; font-weight: 600; padding: 15px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -66,15 +82,11 @@
   .set label { display: block; margin: 14px 0 6px; font-weight: 600; } .set .small { font-size: .85rem; color: var(--muted); }
   select, textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   textarea { min-height: 240px; font: 15px/1.4 ui-monospace, Menlo, monospace; }
-  .bar .left { display: flex; gap: 8px; }
-  .fbmark { display: flex; justify-content: center; margin: 0 0 10px; }
-  .logtop { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
   .logitem { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: center; }
   .logitem .info { flex: 1; min-width: 0; } .logitem .l1 { font-weight: 700; } .logitem .l2 { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .logitem .lv { font-size: .8rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
   .lv.gut { background: var(--okbg); color: var(--ok); } .lv.fast { background: var(--fastbg); color: var(--fast); } .lv.nochmal { background: var(--badbg); color: var(--bad); }
   .ib { font: inherit; font-size: 1rem; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; flex: none; }
-  .ib.on { color: #b7791f; border-color: #e0b24a; }
   a.btn { display: block; text-align: center; text-decoration: none; font-weight: 600; padding: 15px 14px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
   input[type=text] { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .titem select { margin-top: 2px; }
@@ -86,30 +98,36 @@
 </head>
 <body>
 <main>
-  <div class="bar" id="bar"><div class="left"><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn" title="Prüft, ob vor der Stimme Luft entweicht">Luft-Check</button><button class="chip" id="liveBtn" title="Zeigt den Verlauf schon beim Sprechen">Live</button></div><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div>
+  <div class="bar" id="bar"><div><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn">Luft-Check</button><button class="chip" id="liveBtn">Live</button></div><div><button class="chip" id="openLog" aria-label="Gespeicherte Versuche">★ <span id="logCount">0</span></button><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div></div>
   <div id="banner" class="banner" hidden></div>
   <div id="a2hs" class="tip" hidden><div><b>Tipp:</b> In Safari unten auf <b>Teilen</b> → <b>„Zum Home-Bildschirm“</b>. Als App löscht Safari deine gespeicherten Versuche nicht nach 7 Tagen ohne Nutzung. Die App hat einen eigenen Speicher: gespeicherte Versuche vorher hier exportieren.</div><button class="ib" id="a2hsClose" aria-label="Schließen">✕</button></div>
 
   <section id="screenMain">
     <div class="center"><div class="word" id="word">…</div><div class="hint" id="hint"></div></div>
-    <div class="bottom">
-      <canvas id="live" hidden></canvas>
-      <div class="status" id="status"></div>
-      <div class="meter" id="meterWrap" hidden><div id="meter"></div></div>
-      <button id="rec">● Sprechen</button>
-    </div>
+    <canvas id="live" hidden></canvas>
   </section>
 
   <section id="screenFb" hidden>
     <div class="fbword" id="fbWord"></div>
     <div class="verdict" id="verdict"></div>
     <div class="fbtext" id="fbText"></div>
-    <canvas id="plot"></canvas>
-    <div class="vals" id="vals"></div>
-    <div class="legend"><span><i></i>Dein Verlauf</span><span id="legTarget"><i class="t"></i>So wäre es sehr gut</span><span><i class="g"></i>Schleifpunkt</span><span id="legWhere" hidden><i class="w"></i>hier</span></div>
-    <div class="fbmark"><button class="chip" id="markTher" disabled>☆ Speichern</button></div>
-    <div class="row"><button class="btn" id="again">Nochmal versuchen</button><button class="btn" id="next">Überspringen ▸</button></div>
+    <div class="fbnote" id="fbNote"></div>
+    <div class="crit" id="crit"></div>
+    <div id="fbGraph">
+      <div class="plotwrap"><canvas id="plot"></canvas><div id="head" hidden></div></div>
+      <div class="legend"><button class="chip" id="playBtn">▶ Anhören</button><span><i></i>Du</span><span id="legTarget"><i class="t"></i>Ziel</span><span id="legGrip"><i class="g"></i>Schleifpunkt</span></div>
+      <details id="more"><summary>Messwerte</summary><div id="vals"></div></details>
+    </div>
   </section>
+
+  <div class="dock" id="dock">
+    <div class="status" id="status"></div>
+    <div class="keys">
+      <button class="side off" id="markTher"><i>☆</i><span>Speichern</span></button>
+      <button id="rec"><i><svg class="mic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6.5-3.5a1 1 0 0 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 0 0-2 0 6.5 6.5 0 0 0 5.5 6.42V21a1 1 0 0 0 2 0v-3.08a6.5 6.5 0 0 0 5.500-6.420Z"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500"/></svg></i><span id="recCap">Sprechen</span></button>
+      <button class="side" id="next"><i>›</i><span>Nächstes Wort</span></button>
+    </div>
+  </div>
 
   <section id="screenSet" class="set" hidden>
     <div class="row"><button class="btn" id="back">‹ Zurück</button></div>
@@ -119,16 +137,15 @@
     <textarea id="wordsText" spellcheck="false"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn" id="resetWords">Zurücksetzen</button><button class="btn primary" id="saveWords">Speichern</button></div>
     <label class="small"><input type="checkbox" id="shuffle" checked> zufällige Reihenfolge</label>
-    <div class="row" style="margin-top:16px"><button class="btn" id="openLog">Übungsprotokoll</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="openTest">Testmodus: Aufnahmen prüfen</button></div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="openTest">Testmodus: Aufnahmen prüfen</button></div>
   </section>
 
   <section id="screenLog" class="set" hidden>
     <div class="row"><button class="btn" id="logBack">‹ Zurück</button></div>
-    <h2 style="margin:14px 0 4px">Übungsprotokoll</h2>
+    <h2 style="margin:14px 0 4px">Gespeicherte Versuche</h2>
     <div class="small" id="logInfo"></div>
     <div id="logWarn" class="banner" hidden></div>
-    <div class="row"><button class="btn primary" id="zipMake">Alle als ZIP exportieren</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="zipMake">Alle als ZIP exportieren</button></div>
     <div id="zipOut" hidden style="margin-top:10px"><div class="row"><a class="btn" id="zipLink">ZIP speichern</a><button class="btn" id="zipShare" hidden>Teilen …</button></div><div class="small" id="zipInfo" style="margin-top:6px"></div></div>
     <div id="logList" style="margin-top:10px"></div>
   </section>
@@ -160,36 +177,51 @@
    ========================================================================== */
 const WORDS_DEFAULT = [
   '# Silben aus der CD (zwei Mitlaute am Anfang)',
-  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo',
-  'Schlie', 'Gra', 'Troll', 'Zwei',
+  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo', 'Schlie', 'Gra',
+  'Troll', 'Zwei',
   '# Wörter aus der CD „Antwort mit einem Wort“ (erste Silbe dehnen)',
-  'Ber|lin', 'Milch', 'Rei|fen', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch',
-  'Sat|tel', 'Brü|der', 'Schei|ne',
+  'Ber|lin', 'Milch', 'Rei|fen', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch', 'Sat|tel', 'Brü|der',
+  'Schei|ne',
   '# Anfang mit Vokal (weich einsetzen, keine Luft davor)',
-  'A|bend|es|sen', 'A|me|ri|ka', 'Ar|beits|platz', 'Au|to|bahn', 'Au|gust', 'Är|ger|nis', 'E|le|fant', 'E|ner|gie', 'Eich|hörn|chen', 'Ein|kaufs|wa|gen',
-  'Eu|ro|pa', 'I|ta|li|en', 'In|for|ma|ti|on', 'Im|biss|bu|de', 'O|li|ven|öl', 'Or|ches|ter', 'Ost|see|in|sel', 'Ö|ko|no|mie', 'Ü|ber|ra|schung', 'Ü|bungs|heft',
-  'Un|ter|neh|men', 'Um|welt|schutz', 'Ur|laubs|rei|se',
+  'A|bend|es|sen', 'A|me|ri|ka', 'Ar|beits|platz', 'Au|to|bahn', 'Au|gust', 'Är|ger|nis', 'E|le|fant', 'E|ner|gie', 'Eich|hörn|chen', 'Ein|kaufs|wa|gen', 'Eu|ro|pa', 'I|ta|li|en',
+  'In|for|ma|ti|on', 'Im|biss|bu|de', 'O|li|ven|öl', 'Or|ches|ter', 'Ost|see|in|sel', 'Ö|ko|no|mie', 'Ü|ber|ra|schung', 'Ü|bungs|heft', 'Un|ter|neh|men', 'Um|welt|schutz', 'Ur|laubs|rei|se', 'A|ben|teu|er',
+  'Am|pel', 'An|ker', 'Ap|fel|ku|chen', 'Aus|flug', 'Au|gen|blick', 'Äp|fel', 'Erd|bee|re', 'E|sel', 'En|te', 'Eis|be|cher', 'Eu|le', 'I|gel',
+  'In|sel', 'I|dee', 'O|pa', 'O|ran|ge', 'Obst|sa|lat', 'Öl|bild', 'Ü|ber|set|zung', 'Uhr|zeit', 'Un|fall', 'U|hu',
   '# Anfang mit m, n, l, r, w, j, s (stimmhaft)',
-  'Ma|ra|thon', 'Me|di|zin', 'Mo|tor|rad', 'Mu|se|um', 'Mit|tags|pau|se', 'Na|tur|schutz', 'Nach|bar|schaft', 'No|vem|ber', 'Neu|jahrs|tag', 'Nürn|berg',
-  'La|bor', 'Le|bens|mit|tel', 'Li|mo|na|de', 'Lö|wen|zahn', 'Lu|xem|burg', 'Re|gen|bo|gen', 'Rei|se|pass', 'Ro|bo|ter', 'Ru|der|boot', 'Renn|rad|tour',
-  'Wan|der|weg', 'Wech|sel|geld', 'Weih|nach|ten', 'Wis|sen|schaft', 'Was|ser|fall', 'Ja|nu|ar', 'Jo|ghurt', 'Ju|gend|her|ber|ge', 'Sa|la|mi', 'Sei|fen|bla|se',
-  'Son|nen|un|ter|gang', 'Si|cher|heit',
+  'Ma|ra|thon', 'Me|di|zin', 'Mo|tor|rad', 'Mu|se|um', 'Mit|tags|pau|se', 'Na|tur|schutz', 'Nach|bar|schaft', 'No|vem|ber', 'Neu|jahrs|tag', 'Nürn|berg', 'La|bor', 'Le|bens|mit|tel',
+  'Li|mo|na|de', 'Lö|wen|zahn', 'Lu|xem|burg', 'Re|gen|bo|gen', 'Rei|se|pass', 'Ro|bo|ter', 'Ru|der|boot', 'Renn|rad|tour', 'Wan|der|weg', 'Wech|sel|geld', 'Weih|nach|ten', 'Wis|sen|schaft',
+  'Was|ser|fall', 'Ja|nu|ar', 'Jo|ghurt', 'Ju|gend|her|ber|ge', 'Sa|la|mi', 'Sei|fen|bla|se', 'Son|nen|un|ter|gang', 'Si|cher|heit', 'Ma|ler', 'Man|del', 'Me|lo|ne', 'Mi|nu|te',
+  'Mond|schein', 'Mut|ter|spra|che', 'Na|se', 'Na|del', 'Ne|bel', 'Nu|del|sa|lat', 'Löf|fel', 'Lam|pe', 'Lei|ter', 'Lo|ko|mo|ti|ve', 'Luft|bal|lon', 'Ra|ke|te',
+  'Rad|weg', 'Re|zept', 'Ro|sen|gar|ten', 'Rück|spie|gel', 'Wol|ke', 'Wa|gen', 'Win|ter|ja|cke', 'Wör|ter|buch', 'Wür|fel', 'Ja|cke', 'Jah|res|zeit', 'Ju|bel',
+  'Jä|ger', 'Se|gel|boot', 'So|fa', 'Sup|pe', 'Sü|ßig|keit', 'Va|se', 'Vul|kan', 'Va|nil|le|eis', 'Vi|o|li|ne', 'Vi|deo',
   '# Anfang mit b, d, g',
-  'Bal|kon', 'Bä|cke|rei', 'Bi|bli|o|thek', 'Blu|men|strauß', 'Brief|kas|ten', 'Bü|ro|stuhl', 'Bar|ce|lo|na', 'Dach|bo|den', 'Di|no|sau|ri|er', 'Don|ner|wet|ter',
-  'Dra|chen|flie|ger', 'Dusch|vor|hang', 'Gar|di|ne', 'Ge|mü|se|sup|pe', 'Ge|schich|te', 'Gi|tar|re', 'Glück|wunsch', 'Gold|fisch', 'Gum|mi|bär|chen', 'Groß|el|tern',
+  'Bal|kon', 'Bä|cke|rei', 'Bi|bli|o|thek', 'Blu|men|strauß', 'Brief|kas|ten', 'Bü|ro|stuhl', 'Bar|ce|lo|na', 'Dach|bo|den', 'Di|no|sau|ri|er', 'Don|ner|wet|ter', 'Dra|chen|flie|ger', 'Dusch|vor|hang',
+  'Gar|di|ne', 'Ge|mü|se|sup|pe', 'Ge|schich|te', 'Gi|tar|re', 'Glück|wunsch', 'Gold|fisch', 'Gum|mi|bär|chen', 'Groß|el|tern', 'Ba|na|ne', 'Baum|haus', 'Be|such', 'Bü|cher|re|gal',
+  'Ba|de|ho|se', 'Brat|pfan|ne', 'Bril|le', 'Da|tum', 'De|zem|ber', 'Diens|tag', 'Dol|met|scher', 'Durch|sa|ge', 'Ga|bel', 'Ga|ra|ge', 'Ge|burts|tag', 'Gür|tel',
+  'Grill|a|bend', 'Grund|schu|le',
   '# Anfang mit p, t, k',
-  'Pa|pa|gei', 'Pa|ra|dies', 'Pin|gu|in', 'Po|li|zei', 'Pul|lo|ver', 'Pfann|ku|chen', 'Pflau|men|ku|chen', 'Ta|schen|lam|pe', 'Ten|nis|ball', 'The|a|ter',
-  'Tor|wart', 'Trep|pen|haus', 'Tram|po|lin', 'Kän|gu|ru', 'Ka|me|ra', 'Kin|der|gar|ten', 'Ko|ral|le', 'Kro|ko|dil', 'Kühl|schrank', 'Kas|ta|nie',
-  'Klei|der|schrank', 'Kno|blauch', 'Kreuz|wort|rät|sel',
-  '# Anfang mit f, sch, s, h, z',
-  'Feu|er|wehr', 'Flug|ha|fen', 'Fuß|ball|spiel', 'Frei|bad', 'Früh|stück', 'Fahr|rad|helm', 'Schau|kel', 'Schne|cke', 'Schorn|stein', 'Schwimm|bad',
-  'Schreib|tisch', 'Schlaf|an|zug', 'Schmet|ter|ling', 'Spa|zier|gang', 'Sport|platz', 'Stra|ßen|bahn', 'Stun|den|plan', 'Strand|korb', 'Spring|brun|nen', 'Ha|fen|stadt',
-  'Hub|schrau|ber', 'Him|beer|eis', 'Ho|tel|zim|mer', 'Hand|tuch', 'Zahn|bürs|te', 'Zi|tro|ne', 'Zir|kus|zelt', 'Zwie|bel|ku|chen', 'Qual|le', 'Quark|bröt|chen',
+  'Pa|pa|gei', 'Pa|ra|dies', 'Pin|gu|in', 'Po|li|zei', 'Pul|lo|ver', 'Pfann|ku|chen', 'Pflau|men|ku|chen', 'Ta|schen|lam|pe', 'Ten|nis|ball', 'The|a|ter', 'Tor|wart', 'Trep|pen|haus',
+  'Tram|po|lin', 'Kän|gu|ru', 'Ka|me|ra', 'Kin|der|gar|ten', 'Ko|ral|le', 'Kro|ko|dil', 'Kühl|schrank', 'Kas|ta|nie', 'Klei|der|schrank', 'Kno|blauch', 'Kreuz|wort|rät|sel', 'Pa|ket',
+  'Pa|pri|ka', 'Pro|gramm', 'Post|bo|te', 'Prü|fung', 'Te|le|fon', 'Ti|ger', 'To|ma|ten|sup|pe', 'Tisch|ten|nis', 'Trau|ben|saft', 'Tür|klin|ke', 'Ka|len|der', 'Kof|fer',
+  'Ki|no|kar|te', 'Ku|gel|schrei|ber', 'Kü|chen|schrank', 'Kar|tof|fel|sa|lat', 'Kli|ma|an|la|ge', 'Klin|gel',
+  '# Anfang mit f, v, sch, st, sp, h, z, q',
+  'Feu|er|wehr', 'Flug|ha|fen', 'Fuß|ball|spiel', 'Frei|bad', 'Früh|stück', 'Fahr|rad|helm', 'Schau|kel', 'Schne|cke', 'Schorn|stein', 'Schwimm|bad', 'Schreib|tisch', 'Schlaf|an|zug',
+  'Schmet|ter|ling', 'Spa|zier|gang', 'Sport|platz', 'Stra|ßen|bahn', 'Stun|den|plan', 'Strand|korb', 'Spring|brun|nen', 'Ha|fen|stadt', 'Hub|schrau|ber', 'Him|beer|eis', 'Ho|tel|zim|mer', 'Hand|tuch',
+  'Zahn|bürs|te', 'Zi|tro|ne', 'Zir|kus|zelt', 'Zwie|bel|ku|chen', 'Qual|le', 'Quark|bröt|chen', 'Fa|mi|lie', 'Fens|ter', 'Fe|der|ball', 'Fisch|markt', 'Fla|sche', 'Fla|min|go',
+  'Früh|ling', 'Vo|gel|haus', 'Schal|ter', 'Schlüs|sel', 'Schnür|sen|kel', 'Schrau|ben|zie|her', 'Schwes|ter', 'Spa|ghet|ti', 'Spra|che', 'Spie|gel', 'Sta|di|on', 'Stern|war|te',
+  'Stroh|halm', 'Haus|tür', 'Ho|nig', 'Hun|de|lei|ne', 'Zu|cker', 'Zei|tung', 'Zau|be|rer', 'Zun|ge', 'Zug|fahrt', 'Qua|drat', 'Quit|tung',
+  '# Anfang mit c, x, y',
+  'Cam|ping|platz', 'Com|pu|ter', 'Clown', 'Cou|sin', 'Cent', 'Chor', 'Cha|os', 'Che|mie', 'Chi|na', 'Cha|rak|ter', 'Xy|lo|fon', 'Yo|ga',
+  'Yacht', 'Yp|si|lon', 'Ye|ti',
   '# Lange Wörter (vier und mehr Silben)',
-  'Ge|burts|tags|ku|chen', 'Ei|sen|bahn|brü|cke', 'Ka|ta|stro|phe', 'Ma|the|ma|tik', 'Kon|di|to|rei', 'Ver|ant|wor|tung', 'Schorn|stein|fe|ger', 'Mi|kro|fon', 'A|po|the|ke', 'Te|le|fon|zel|le',
-  'Wo|chen|markt', 'Fe|ri|en|woh|nung', 'Ak|ti|en|markt', 'U|ni|ver|si|tät', 'Ös|ter|reich', 'Wirt|schafts|stu|di|um', 'Fit|ness|stu|di|o', 'Lauf|schu|he', 'Schwimm|bril|le', 'Ge|sund|heit',
+  'Ge|burts|tags|ku|chen', 'Ei|sen|bahn|brü|cke', 'Ka|ta|stro|phe', 'Ma|the|ma|tik', 'Kon|di|to|rei', 'Ver|ant|wor|tung', 'Schorn|stein|fe|ger', 'Mi|kro|fon', 'A|po|the|ke', 'Te|le|fon|zel|le', 'Wo|chen|markt', 'Fe|ri|en|woh|nung',
+  'Ak|ti|en|markt', 'U|ni|ver|si|tät', 'Ös|ter|reich', 'Wirt|schafts|stu|di|um', 'Fit|ness|stu|di|o', 'Lauf|schu|he', 'Schwimm|bril|le', 'Ge|sund|heit', 'Streich|holz|schach|tel', 'Ge|schwin|dig|keits|be|gren|zung', 'Selbst|ver|ständ|lich|keit', 'Kreuz|fahrt|schiff',
+  'Zwetsch|gen|ku|chen', 'Kran|ken|kas|se', 'Psy|cho|lo|gie', 'Volks|wirt|schaft', 'Be|triebs|wirt|schaft', 'Un|ter|neh|mens|grün|dung', 'Fahr|rad|werk|statt', 'Bun|des|li|ga', 'Halb|ma|ra|thon', 'Re|kla|ma|ti|on', 'Di|gi|tal|ka|me|ra', 'Si|cher|heits|gurt',
+  'Haupt|bahn|hof', 'Roll|trep|pe', 'Wet|ter|vor|her|sa|ge',
   '# Einsilbige Wörter (schwierige Anfänge)',
-  'Strand', 'Pflicht', 'Knopf', 'Zweig', 'Schritt', 'Kreis', 'Blitz', 'Quatsch', 'Sprung', 'Glück',
+  'Strand', 'Pflicht', 'Knopf', 'Zweig', 'Schritt', 'Kreis', 'Blitz', 'Quatsch', 'Sprung', 'Glück', 'Baum', 'Brot',
+  'Traum', 'Pferd', 'Frosch', 'Flug', 'Schwarz', 'Strumpf', 'Zwölf', 'Mond', 'Licht', 'Raum', 'Arzt', 'Eis',
+  'Uhr', 'Wind', 'Jahr', 'Nacht', 'Spiel', 'Stern', 'Knie', 'Klang', 'Dorf',
 ].join('\n');
 
 
@@ -199,7 +231,7 @@ const WORDS_DEFAULT = [
    slowDur = Dauer der Dehnung (s), start/end = Anfang/Ende gegenüber der Mitte (dB), slope = Lautstärke-Anstieg (dB/s),
    curve = Lautstärkekurve (0–100 %) alle 50 ms ab 0,15 s vor Stimmbeginn
    ========================================================================== */
-const REF_WORDS = {"fra":{"slowDur":1.89,"voiced":1.89,"start":-6.4,"end":3.8,"slope":6.4,"air":0,"curve":[8,8,10,21,24,22,23,25,27,25,23,24,25,26,29,30,32,36,32,35,40,43,47,45,47,52,57,63,64,67,62,82,79,91,93,91,100,75,66,48,33,20,13,9,9,8,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"pro":{"slowDur":1.54,"voiced":1.63,"start":-5.6,"end":3.3,"slope":7.4,"air":0.01,"curve":[9,20,22,21,29,31,28,30,30,28,35,31,31,30,43,49,50,52,56,54,51,51,58,58,76,77,82,92,93,74,84,98,74,61,65,32,19,14,9,10,8,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"krie":{"slowDur":1.79,"voiced":1.79,"start":-5.8,"end":2.8,"slope":7.2,"air":0,"curve":[13,12,12,25,28,24,31,31,24,26,25,24,23,24,21,23,27,28,28,35,38,41,37,49,52,58,61,64,78,81,82,75,88,84,94,81,65,58,44,23,11,9,10,9,9,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"bla":{"slowDur":2.33,"voiced":2.33,"start":-9,"end":2.2,"slope":4.4,"air":0,"curve":[19,22,22,22,24,20,23,24,21,22,26,26,25,30,35,39,49,59,63,61,73,68,69,73,76,75,69,61,65,65,64,63,68,63,59,62,67,61,73,74,81,74,80,88,100,92,92,86,64,35,20,13,9,8,9,7,9,0,0,0,0,0,0,0,0,0,0,0]},"glei":{"slowDur":2.21,"voiced":2.44,"start":-4.4,"end":2.4,"slope":5.2,"air":0,"curve":[5,6,6,12,22,23,17,20,21,17,18,14,13,13,16,16,17,30,29,27,31,34,31,31,30,31,29,35,39,42,38,40,37,34,35,39,38,30,32,37,33,37,41,43,52,64,85,93,98,84,57,29,10,7,4,5,5,5,0,0,0,0,0,0,0,0,0,0]},"tra":{"slowDur":1.69,"voiced":1.69,"start":-6,"end":3.5,"slope":5.2,"air":0.01,"curve":[16,20,25,25,29,32,31,32,34,37,31,35,35,43,53,61,65,48,51,63,58,57,50,54,58,62,72,83,85,88,94,98,85,85,77,55,37,21,10,11,11,9,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"frei":{"slowDur":1.6,"voiced":1.94,"start":-3.2,"end":8.6,"slope":8.5,"air":0.07,"curve":[13,15,18,18,18,21,20,20,18,19,21,20,20,23,24,23,23,27,28,27,27,27,32,34,32,32,39,40,49,52,48,61,78,76,87,94,100,78,71,62,44,24,13,7,7,7,8,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"bru":{"slowDur":2.33,"voiced":2.33,"start":-1,"end":10.8,"slope":5.4,"air":0,"curve":[6,7,6,15,20,20,18,17,17,18,16,19,20,19,19,19,20,22,26,22,22,23,19,18,19,19,20,22,19,18,20,18,23,22,21,31,33,33,41,51,48,66,78,96,93,99,92,58,56,28,9,7,7,6,6,6,0,0,0,0,0,0,0,0,0,0,0,0]},"dra":{"slowDur":2.25,"voiced":2.25,"start":-2.3,"end":7.9,"slope":4.3,"air":0.04,"curve":[15,16,15,17,21,24,28,32,31,33,33,33,35,31,21,17,23,23,25,25,24,22,23,26,24,28,25,31,30,32,35,42,49,48,54,58,61,66,70,71,75,90,96,88,74,65,42,26,17,11,6,6,6,6,6,0,0,0,0,0,0,0,0,0,0,0,0,0]},"flo":{"slowDur":1.83,"voiced":1.83,"start":-2.6,"end":7.9,"slope":4.5,"air":0.01,"curve":[7,6,5,14,18,24,29,30,31,30,28,30,29,28,26,29,31,30,29,18,27,27,28,28,28,26,28,34,34,39,45,54,63,78,87,100,85,58,35,22,7,6,5,6,6,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"schlie":{"slowDur":2.74,"voiced":2.74,"start":-6.3,"end":5.1,"slope":6.5,"air":0,"curve":[9,14,16,19,23,23,24,22,17,16,15,13,13,14,12,13,8,8,8,22,18,20,22,20,25,26,26,26,26,28,28,31,30,27,24,25,25,25,23,33,40,43,50,42,53,52,72,69,71,78,87,97,99,93,72,70,51,39,18,9,7,7,8,8,0,0,0,0]},"gra":{"slowDur":2.54,"voiced":2.54,"start":-0.7,"end":7,"slope":4.1,"air":0,"curve":[8,8,7,20,33,33,29,25,21,21,21,23,27,24,25,24,21,18,23,30,27,24,20,23,32,32,29,40,37,34,34,37,41,37,31,30,31,38,38,41,50,48,54,62,72,81,75,76,93,97,86,82,54,31,18,13,8,7,7,8,7,0,0,0,0,0,0,0]},"troll":{"slowDur":2.44,"voiced":2.52,"start":-3.5,"end":7.4,"slope":9.7,"air":0,"curve":[11,12,15,18,19,17,19,15,19,17,16,15,14,14,9,7,7,8,8,8,8,16,27,24,22,22,20,19,20,20,18,25,26,28,29,26,31,36,37,35,40,54,62,58,68,70,73,85,95,89,84,64,54,23,13,9,7,7,7,7,0,0,0,0,0,0,0,0]},"berlin":{"slowDur":1.98,"voiced":2.66,"start":-1.7,"end":2.9,"slope":4.1,"air":0.01,"curve":[1,1,1,3,2,1,2,2,14,25,23,21,9,13,23,25,23,23,22,25,27,27,29,31,30,29,28,26,29,28,29,29,29,28,28,30,32,36,36,38,41,42,44,48,43,47,40,61,93,98,98,73,55,33,29,19,5,2,1,2,1,1,1,0,0,0,0,0]},"milch":{"slowDur":1.67,"voiced":2.67,"start":3.1,"end":9,"slope":3.1,"air":0,"curve":[1,1,1,3,49,44,45,44,43,43,44,42,40,38,38,38,38,34,33,30,29,26,27,29,30,30,31,35,38,46,58,69,86,97,92,90,83,55,12,30,34,38,25,6,3,2,1,1,2,4,3,3,2,5,3,5,3,1,1,1,1,1,0,0,0,0,0,0]},"zwei":{"slowDur":2.97,"voiced":3.27,"start":-2,"end":6.2,"slope":6.8,"air":0,"curve":[0,0,2,4,5,5,5,3,2,3,2,2,3,5,4,1,4,3,2,11,30,33,33,30,33,34,34,30,34,32,30,30,33,35,16,3,13,31,23,17,27,28,34,26,28,29,29,35,33,31,32,32,24,29,31,30,34,37,45,54,66,83,96,88,84,79,66,36]}};
+const REF_WORDS = {"fra":{"slowDur":1.99,"voiced":1.99,"start":-6.5,"end":2.3,"slope":5.5,"onset":142,"air":0,"curve":[3,3,3,11,25,26,25,27,26,26,24,25,24,25,26,24,34,32,36,35,37,44,50,51,52,55,59,61,64,61,62,79,82,84,94,98,94,92,68,61,43,31,19,5,2,2,3,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"pro":{"slowDur":1.68,"voiced":1.85,"start":-8.9,"end":3.7,"slope":8,"onset":118,"air":0.01,"curve":[3,3,4,8,17,18,24,29,31,28,27,33,28,35,30,31,34,44,50,51,53,56,56,53,54,57,59,79,80,81,93,92,72,87,95,66,57,63,31,18,9,4,3,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"krie":{"slowDur":1.86,"voiced":1.86,"start":-5.1,"end":3,"slope":6.2,"onset":131,"air":0.31,"curve":[7,8,7,9,33,23,27,31,26,25,26,25,19,21,18,20,26,29,28,29,42,42,40,44,47,54,57,67,86,75,80,84,81,87,99,78,70,62,47,32,13,4,3,5,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"bla":{"slowDur":2.72,"voiced":2.89,"start":-11.9,"end":2,"slope":6,"onset":86,"air":0,"curve":[3,2,3,7,13,18,20,16,20,26,21,23,24,26,23,20,24,26,24,24,29,25,27,34,41,43,57,59,64,67,70,72,74,73,77,75,66,67,71,66,64,67,68,67,66,67,69,70,75,73,78,78,85,92,96,93,91,76,52,35,22,6,3,2,3,1,2,0]},"glei":{"slowDur":2.25,"voiced":2.55,"start":-4.7,"end":2.2,"slope":5.2,"onset":169,"air":0.03,"curve":[2,3,4,5,16,23,18,18,20,21,18,16,13,14,14,16,17,19,31,33,32,33,33,32,30,32,31,31,35,38,42,37,40,36,36,36,42,38,31,33,36,35,39,42,46,59,69,86,91,98,74,51,25,7,4,2,2,2,1,0,0,0,0,0,0,0,0,0]},"tra":{"slowDur":2.71,"voiced":2.71,"start":-9.7,"end":3.4,"slope":5.8,"onset":100,"air":0,"curve":[0,0,4,11,15,17,17,19,19,22,21,19,15,12,11,9,8,7,4,6,14,19,26,27,30,27,32,37,35,36,34,39,39,49,56,62,73,69,49,62,57,57,51,59,60,66,75,91,88,91,91,97,88,86,74,54,36,18,5,6,6,3,2,0,0,0,0,0]},"frei":{"slowDur":1.83,"voiced":2.17,"start":-6.2,"end":8.2,"slope":8.2,"onset":141,"air":0.01,"curve":[4,4,3,6,13,13,18,17,19,19,20,19,18,17,20,21,21,21,22,23,24,23,29,28,27,29,31,32,32,31,38,40,51,55,48,58,73,74,87,93,95,80,72,61,44,32,18,4,3,4,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"bru":{"slowDur":2.38,"voiced":2.38,"start":-1.1,"end":10.9,"slope":5.3,"onset":195,"air":0,"curve":[3,2,2,5,18,19,20,16,19,19,18,18,21,19,17,20,19,23,25,25,20,23,21,20,20,20,22,22,19,18,20,18,19,22,20,26,33,33,38,47,51,56,73,93,97,99,93,76,60,39,16,3,3,3,2,2,0,0,0,0,0,0,0,0,0,0,0,0]},"dra":{"slowDur":2.8,"voiced":2.98,"start":-5.8,"end":8,"slope":5.6,"onset":121,"air":0,"curve":[0,0,0,7,11,11,9,11,12,15,16,13,19,17,14,14,17,22,25,25,31,35,34,32,33,34,33,23,17,22,23,27,25,25,24,22,25,24,29,26,33,29,31,34,40,47,47,57,62,57,61,68,70,78,92,90,89,78,69,50,35,20,11,4,3,1,3,3]},"flo":{"slowDur":1.96,"voiced":2.12,"start":-3.3,"end":8.1,"slope":5.8,"onset":160,"air":0.29,"curve":[0,0,3,3,3,5,3,3,14,18,26,32,33,34,32,30,32,30,29,27,29,31,30,29,19,29,29,26,29,30,28,31,37,37,41,46,54,65,76,85,96,77,54,35,23,5,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"schlie":{"slowDur":2.95,"voiced":2.95,"start":-6.7,"end":4.7,"slope":6,"onset":141,"air":0.01,"curve":[2,2,3,6,11,14,16,21,20,21,20,15,14,13,10,10,11,9,11,3,3,3,21,19,21,23,22,27,27,27,27,28,29,29,31,31,28,26,26,26,26,24,34,43,44,51,43,53,53,72,69,72,78,87,99,99,94,75,72,52,41,18,7,2,2,3,2,0]},"gra":{"slowDur":2.49,"voiced":2.65,"start":-0.6,"end":7.1,"slope":4.7,"onset":209,"air":0.01,"curve":[3,2,3,7,29,41,32,27,24,26,19,19,23,27,27,23,25,21,21,24,30,28,21,21,28,37,29,34,41,36,34,40,37,39,34,30,32,35,39,40,41,47,51,60,68,80,75,78,79,99,89,84,73,44,26,11,7,5,2,2,2,0,0,0,0,0,0,0]},"troll":{"slowDur":2.68,"voiced":2.88,"start":-3.3,"end":7.6,"slope":10.1,"onset":173,"air":0.03,"curve":[0,0,4,8,7,9,10,10,16,19,17,18,16,12,16,16,14,14,12,9,6,2,2,3,5,5,5,21,26,22,22,24,17,17,20,21,19,28,27,30,28,28,32,39,37,36,47,58,63,60,66,73,72,86,100,91,79,61,49,21,14,5,3,2,4,3,0,0]},"berlin":{"slowDur":1.98,"voiced":2.67,"start":-1.8,"end":2.7,"slope":4,"onset":193,"air":0.03,"curve":[1,1,1,3,3,1,3,2,14,25,23,21,9,13,23,25,24,23,22,26,27,27,29,31,30,29,28,26,29,28,29,29,29,28,28,30,31,36,36,38,41,42,44,47,43,47,41,61,93,98,98,73,56,34,30,20,5,2,1,2,1,1,1,0,0,0,0,0]},"milch":{"slowDur":1.67,"voiced":2.68,"start":3,"end":8.7,"slope":3.1,"onset":237,"air":0,"curve":[1,1,1,3,50,45,46,45,43,43,45,43,41,39,38,39,39,35,33,31,29,27,27,29,30,30,32,36,39,46,59,70,86,98,92,90,83,55,12,29,32,36,24,5,3,3,1,1,2,4,3,3,3,5,4,5,4,1,1,1,1,1,0,0,0,0,0,0]},"zwei":{"slowDur":2.98,"voiced":3.27,"start":-1.9,"end":6.2,"slope":6.8,"onset":67,"air":0,"curve":[0,0,2,4,6,6,6,4,2,3,2,2,4,6,5,2,4,4,2,11,29,32,32,29,31,32,33,29,33,31,29,29,32,34,16,4,13,32,23,18,28,29,35,27,29,30,30,35,34,32,33,33,25,29,32,31,35,38,46,54,65,83,97,89,86,79,67,37]}};
 
 /* ==========================================================================
    GRENZWERTE für die Bewertung – hier anpassen
@@ -218,15 +250,24 @@ const LIMITS = {
   SHORT_MIN_SEC: 0.8,       // … unter dieser Dauer. Bewusst unter SLOW_MIN: 0,8 s und mehr ist ok, es zählt der weiche Verlauf.
                             // [normal gesprochene Silben auf der CD: 0,53–0,82 s, gedehnte: 1,5–2,7 s]
   // --- Klang und Rest des Wortes ---
-  REST_MIN_SEC: 0.25,       // mehrsilbige Wörter: Rest mindestens so lang pro weiterer Silbe (s)
-  REST_FLUX_MIN: 45,        // … und mit so viel Klangänderung (dB/s, reine Klangfarbe)
-  REST_SYL_MAX_SEC: 0.9,    // … aber höchstens so lang pro Silbe (sonst „Zeitlupe“)
+  // „Rest fehlt“ nur, wenn alle drei zutreffen: kein schneller Klangwechsel am Ende, Rest sehr kurz, Klang ändert sich kaum
+  REST_TAIL_MIN_SEC: 0.05,  // schneller Teil am Ende kürzer als so viele s …            [Testsammlung: gesprochener Rest 0,05–0,3 s, ohne Rest 0,00–0,04 s]
+  REST_MIN_SEC: 0.2,        // … Rest insgesamt kürzer als so viele s …
+  REST_TAIL_FLUX: 125,      // … und Klangänderung am Ende unter so vielen dB/s          [ohne Rest: 95 % unter 104; mit Rest: 95 % über 129]
+  REST_FLUX_MIN: 45,        // oder: Rest vorhanden, aber fast ohne Klangänderung (dB/s) = auch gedehnt
+  REST_SYL_MAX_SEC: 0.9,    // Rest zu langsam: länger als so viele s pro Silbe …
+  REST_BASE_SEC: 0.8, REST_PER_SYL_SEC: 0.22,   // … oder länger als 0,8 s + 0,22 s je weiterer Silbe …   [CD „Berlin“: Rest 0,68–0,82 s]
+  REST_SLOW_FLUX: 90,       // … und dabei träge im Klang (dB/s)
   BREAK_FAIL_SEC: 0.5,      // Stille mitten im Wort ab so vielen Sekunden = abgesetzt
   // --- Lautstärkeverlauf (nur stimmhafte Laute der Dehnung) ---
-  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,1 (Milch), sonst unter −0,7]
+  // Einsatz „zu hart“ = Stimme wird schlagartig laut UND ist sofort (fast) so laut wie die Mitte der Dehnung
+  ONSET_RATE: 150,          // schlagartig: schneller als so viele dB pro s                [CD gedehnt: 86–209, Milch 237 (dort gilt der eigene Wert)]
+  ONSET_FULL_DB: -0.3,      // … und Anfang höchstens so viel leiser als die Mitte = „etwas plötzlich“ („Fast“; null = nicht prüfen)   [CD: bei schnellem Einsatz höchstens −0,6]
+  ONSET_HARD_DB: 1.0,       // … ab hier „zu hart“ („Nochmal“)
+  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,0 (Milch), sonst höchstens −0,6]
   END_FADE_DB: -3,          // Ende so viel leiser als die Mitte …                         [CD: kleinster Wert +1,3]
   SLOPE_FADE: -2,           // … und der Verlauf fällt um mehr als so viele dB pro s       [CD: kleinster Wert +2,8]
-  SLOPE_MIN: 2.5,           // Lautstärke muss mindestens so viel pro s ansteigen (null = nicht prüfen)   [CD: kleinster Wert 3,1; vorher 1,0]
+  SLOPE_MIN: 1.8,           // Lautstärke muss nach dem Einsatz mindestens so viel pro s ansteigen (null = nicht prüfen)   [CD: kleinster Wert 3,2]
   SLOPE_RISING: 3.0,        // ab so viel Anstieg wird „steigt sanft an“ gelobt
   // --- Stimmführung (nur Dehnung) ---
   PITCH_STEPS_MAX: 0,       // erlaubte Tonsprünge (> 3 Halbtöne, dauerhaft)               [CD: 0]
@@ -243,7 +284,7 @@ const LIMITS = {
   INHALE_HINT_MIN_SEC: 0.2, // erst ab so langem hörbarem Einatmen direkt vor dem Wort (s)
 };
 // Nachsichtigere Stufe („normal“): überschreibt einzelne Werte von oben
-const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5,
+const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5, ONSET_FULL_DB: null, ONSET_HARD_DB: 2,
   PITCH_STEPS_MAX: 1, PITCH_WOBBLE_MAX: 0.3, PITCH_DRIFT_MIN_ST: -8, VOICE_BREAK_MAX_SEC: 0.35, ROUGH_MAX: 1.2, AIR_MIN_SEC: 0.35, AIR_EXTRA_SEC: 0.25, INHALE_HINT: false };
 const LIMITS_STRICT = Object.assign({}, LIMITS);   // Sicherungskopie der strengen Werte
 function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === 'normal' ? LIMITS_NORMAL : {}); }
@@ -254,6 +295,13 @@ function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === '
 const SETTINGS = {
   MIN_SNR_DB: 12, ONSET_ABOVE_FLOOR_DB: 8, ONSET_HOLD_SEC: 0.05, BAND_MIN_SNR: 4,
   BREAK_SEC: 0.2, BREAK_ABOVE_FLOOR_DB: 3,
+  ONSET_SPAN_SEC: 0.1, ONSET_RANGE_DB: 20, ONSET_WINDOW_SEC: 0.5,   // Einsatz: steilster Anstieg über 0,1 s, nur die oberen 20 dB, in der ersten 0,5 s der Stimme
+  SLOPE_SKIP_SEC: 0.35,        // „Lauter werden“ erst so viele s nach dem Einsatz messen (sonst zählt der weiche Einsatz schon als Anstieg)
+  TAIL_SEC: 0.8, TAIL_RANGE_DB: 15, TAIL_EDGE_FLUX: 115,   // Rest des Wortes: schnellen Klangwechsel (dB/s) in den letzten 0,8 s suchen
+  BREAK_SKIP_SEC: 0.5,         // Stimmaussetzer erst so viele s nach dem Beginn prüfen (davor: natürlich stimmloses „r“ in Fra, Pro, Dra)
+  BREAK_ISLAND_SEC: 0.06, BREAK_R_FRACTION: 0.8,   // Stimmaussetzer: Stimmhaftigkeit unter 80 % des üblichen Werts; Inseln unter 60 ms zählen nicht als Stimme
+  CLIP_LEVEL: 0.97, CLIP_MIN_SHARE: 0.002,   // Übersteuert: mehr als 0,2 % der Messwerte am Anschlag
+  NOISY_SNR_DB: 28,            // unter so vielen dB Abstand zum Grundrauschen: Hinweis „laute Umgebung“
   AIR_NOISE_DB: 5,             // „Luft“ = so viele dB über dem Grundrauschen, aber noch ohne Tonhöhe
   GRIP_BELOW_DB: 10,           // Schleifpunkt: Stimme „greift“, sobald sie höchstens so viele dB unter dem Pegel der Dehnung liegt (30 ms gehalten)
   GRIP_SPAN_SEC: 0.05,         // … Anstieg dort gemessen über so viele s (dB je 50 ms)
@@ -323,6 +371,13 @@ function analyzeFrames(x, sr) {
   }
   return { rms, bands, hop, n, sr, dt: hop / sr, t0: FRAME_N / 2 / sr };
 }
+// Hochpass wie bei der Mikrofonaufnahme (BiquadFilter 'highpass', Standard-Q): Dateien und CD-Vorlagen müssen denselben Filter durchlaufen, sonst sind die Messwerte nicht vergleichbar
+function highpass(x, sr, hz) {
+  const w = 2 * Math.PI * hz / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Math.pow(10, 1 / 20)), a0 = 1 + al, b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0, y = new Float32Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+  return y;
+}
 const toDb = (r) => 20 * Math.log10(r + 1e-6);
 function noiseProfile(fr, mask) {
   const out = new Float64Array(NB); let c = 0;
@@ -336,7 +391,7 @@ function median(a) { if (!a.length) return 0; const s = Float32Array.from(a).sor
 
 // stimmhafte Rahmen (Selbstähnlichkeit im Grundtonbereich): Vokale, m, n, l … = ja; ch, s, sch, f, Verschlusslaute = nein
 function voicedFlags(x, fr, env, floorDb, S, minAbove, i0, i1) {
-  const n = fr.n, hop = fr.hop, lagMin = Math.floor(fr.sr / S.PITCH_MAX_HZ), lagMax = Math.ceil(fr.sr / S.PITCH_MIN_HZ), W = FRAME_N - lagMax, v = new Uint8Array(n);
+  const n = fr.n, hop = fr.hop, lagMin = Math.floor(fr.sr / S.PITCH_MAX_HZ), lagMax = Math.ceil(fr.sr / S.PITCH_MIN_HZ), W = FRAME_N - lagMax, v = new Uint8Array(n), rr = new Float32Array(n);
   const above = minAbove != null ? minAbove : S.ONSET_ABOVE_FLOOR_DB;
   for (let i = i0 || 0; i < (i1 != null ? Math.min(n, i1) : n); i += 2) {
     if (env[i] < floorDb + above) continue;
@@ -346,8 +401,9 @@ function voicedFlags(x, fr, env, floorDb, S, minAbove, i0, i1) {
       let c = 0, e1 = 0; for (let k = 0; k < W; k++) { const b = x[o + k + lag]; c += x[o + k] * b; e1 += b * b; }
       const r = c / Math.sqrt(e0 * e1 + 1e-12); if (r > best) best = r;
     }
-    v[i] = best >= S.VOICED_MIN_R ? 1 : 0; if (i + 1 < n) v[i + 1] = v[i];
+    v[i] = best >= S.VOICED_MIN_R ? 1 : 0; rr[i] = best; if (i + 1 < n) { v[i + 1] = v[i]; rr[i + 1] = best; }
   }
+  v.r = rr;   // Stärke der Stimmhaftigkeit (0–1)
   return v;
 }
 
@@ -368,7 +424,7 @@ function yinPitch(x, i0, sr, S) {
 }
 
 // Messung einer Aufnahme (oder eines Referenz-Abschnitts)
-function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Aufnahme (nur Raumgeräusch) als Bezug für das Grundrauschen
+function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2 wird der Beginn des normal gesprochenen Rests genauer gesucht). ref: optional die ersten 0,5 s der Aufnahme (nur Raumgeräusch) als Bezug für das Grundrauschen
   const fr = analyzeFrames(x, sr), n = fr.n;
   if (n < 20) return { valid: false, reason: 'short' };
   const env = new Float32Array(n); for (let i = 0; i < n; i++) env[i] = toDb(fr.rms[i]);
@@ -427,6 +483,17 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
   if (longRuns.length) iSlowEnd = longRuns[longRuns.length - 1][1];
   else if (runs.length) iSlowEnd = runs.reduce((m, r) => (r[1] - r[0] > m[1] - m[0] ? r : m))[1];
   iSlowEnd = clamp(iSlowEnd, iOn, iOff);
+  // Rest des Wortes: Ein normal gesprochener Rest ist an mindestens einem schnellen Klangwechsel am Ende zu erkennen (kurzer Median, 25 ms).
+  // tailFlux = stärkster Wechsel in den letzten TAIL_SEC. Kurze Reste (< 0,3 s) verschluckt der geglättete Verlauf oben, deshalb hier die genaue Kante.
+  let tailFlux = null, tailLen = 0;
+  {
+    const f5 = (i) => median(flux.subarray(Math.max(0, i - 2), Math.min(n, i + 3))), pl = Array.from(env.subarray(iOn, iOff + 1)).sort((a, b) => a - b), P = pl[Math.floor(pl.length * 0.6)];
+    let last = iOff; while (last > iOn && env[last] < P - S.TAIL_RANGE_DB) last--;
+    const from = Math.max(iOn + frames(0.4), last - frames(S.TAIL_SEC)); let edge = -1; tailFlux = 0;
+    for (let i = from; i <= last - 3; i++) { const v = f5(i); if (v > tailFlux) tailFlux = v; if (edge < 0 && v >= S.TAIL_EDGE_FLUX) edge = i; }
+    tailLen = edge > 0 ? (last - edge) * fr.dt : 0;
+    if (syl >= 2 && edge > 0 && edge < iSlowEnd) iSlowEnd = Math.max(iOn, edge - 2);
+  }
   const slowRuns = runs.map((r) => [tOf(r[0]), tOf(r[1])]);
 
   // Einsatz: Anstiegszeit (10→90 %) und Anfangsspitze
@@ -459,6 +526,8 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
       const startL = median(take(0, nStart)), plateau = median(take(m * 0.3, m * 0.8)), endL = median(take(m - nEnd, m));
       let sx = 0, sy = 0, sxx = 0, sxy = 0; for (let k = 0; k < m; k++) { const t = k * fr.dt, y = envS[core[k]]; sx += t; sy += y; sxx += t * t; sxy += t * y; }
       const slope = (m * sxy - sx * sy) / (m * sxx - sx * sx + 1e-12);
+      // Anstieg ohne den Einsatz selbst (erst ab SLOPE_SKIP_SEC nach Beginn): Ein sanfter Einsatz allein macht noch keine „lauter werdende“ Dehnung
+      let slopeLate = null; { const k0 = Math.min(frames(S.SLOPE_SKIP_SEC), Math.round(m * 0.35)); let c = 0, ax = 0, ay = 0, axx = 0, axy = 0; for (let k = k0; k < m; k++) { const t = k * fr.dt, y = envS[core[k]]; c++; ax += t; ay += y; axx += t * t; axy += t * y; } if (c > 10) slopeLate = (c * axy - ax * ay) / (c * axx - ax * ax + 1e-12); }
       const hw2 = frames(0.05), lvC = core.map((i) => envS[i]); let maxDrop = 0, runMax = -Infinity;
       for (let k = Math.floor(m * 0.1); k < m; k++) { const md = median(lvC.slice(Math.max(0, k - hw2), Math.min(m, k + hw2 + 1))); runMax = Math.max(runMax, md); maxDrop = Math.max(maxDrop, runMax - md); }
 
@@ -467,7 +536,9 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
       const ok = fr10.filter((o) => o.f > 0), fmed = ok.length ? median(ok.map((o) => o.f)) : 0;
       let pitch = null;
       if (ok.length >= 0.6 * fr10.length && ok.length >= 20) {
-        const st = fr10.map((o) => (o.f > 0 ? 12 * Math.log2(o.f / fmed) : null)), sm = st.map((v, k) => { const w = st.slice(Math.max(0, k - 1), k + 2).filter((q) => q != null); return w.length ? median(w) : null; });
+        // Oktavfehler der Tonhöhenmessung (ziemlich genau 12 Halbtöne daneben) zurückrechnen, sonst sähe das wie ein Tonsprung aus
+        const fold = (v) => { const k = Math.round(v / 12); return k && Math.abs(v - 12 * k) < 1.5 ? v - 12 * k : v; };
+        const st = fr10.map((o) => (o.f > 0 ? fold(12 * Math.log2(o.f / fmed)) : null)), sm = st.map((v, k) => { const w = st.slice(Math.max(0, k - 1), k + 2).filter((q) => q != null); return w.length ? median(w) : null; });
         // Tonsprünge: Die Tonhöhe der nächsten 50 ms liegt dauerhaft mehr als PITCH_STEP_ST Halbtöne neben der der letzten 50 ms
         let jumps = 0; const jumpAts = []; const vv = sm.map((v) => (v == null ? NaN : v));
         const kEnd = vv.length - Math.round(S.PITCH_SKIP_END_SEC / 0.01);   // Anfang und Übergang zur nächsten Silbe auslassen
@@ -478,11 +549,19 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
         pitch = { f0: fmed, jumps, jumpAts, wobble: median(dev), endSt: e1 != null && e0 != null ? e1 - e0 : null, drift: d1 != null && d0 != null ? d1 - d0 : null, startSt: s0 != null && e0 != null ? s0 - e0 : null, track: fr10.map((o) => [tOf(o.i), o.f]) };
       }
       // Stimmabbrüche: stimmlose Lücken im Kern, obwohl Schall da ist (nicht Stille, nicht ch/s-Endlaut)
-      let breakMax = 0, breakAt = null; { let gap = 0; const upd = (end) => { if (gap > breakMax) { breakMax = gap; breakAt = tOf(end - gap); } }; for (let i = core[0]; i <= core[m - 1]; i++) { if (!voiced[i] && env[i] >= floorDb + S.ONSET_ABOVE_FLOOR_DB) gap++; else { upd(i); gap = 0; } } upd(core[m - 1] + 1); breakMax *= fr.dt; }
+      // (stimmhafte Inseln unter BREAK_ISLAND_SEC gelten nicht als Stimme: Rauschen wirkt für einzelne Rahmen zufällig periodisch)
+      let breakMax = 0, breakAt = null; {
+        const isl = frames(S.BREAK_ISLAND_SEC), i1 = core[m - 1]; let i0 = core[0];
+        { let run = 0; for (let i = i0; i <= i1; i++) { run = voiced[i] ? run + 1 : 0; if (run >= frames(0.05)) { i0 = i - run + 1; break; } } i0 = Math.min(i1, Math.max(i0, iOn + frames(S.BREAK_SKIP_SEC))); }   // erst ab sicherer Stimme (Anfangsmitlaut wie „Sch“ zählt nicht)
+        const rMin = Math.max(S.VOICED_MIN_R, S.BREAK_R_FRACTION * median(core.map((i) => voiced.r[i])));
+        const v = Uint8Array.from(voiced.r.subarray(i0, i1 + 1), (r) => (r >= rMin ? 1 : 0)), v0 = Uint8Array.from(v);
+        for (let i = 0; i < v.length;) { let k = i; while (k < v.length && v[k] === v[i]) k++; if (v[i] && i > 0 && k < v.length && k - i < isl) { let lg = 0, rg = 0; for (let q = i - 1; q >= 0 && !v0[q]; q--) lg++; for (let q = k; q < v.length && !v0[q]; q++) rg++; if (lg >= 3 || rg >= 3) v.fill(0, i, k); } i = k; }
+        let gap = 0; const upd = (end) => { if (gap > breakMax) { breakMax = gap; breakAt = tOf(end - gap); } };
+        for (let i = i0; i <= i1; i++) { if (!v[i - i0] && env[i] >= floorDb + S.ONSET_ABOVE_FLOOR_DB) gap++; else { upd(i); gap = 0; } } upd(i1 + 1); breakMax *= fr.dt; }
       // Ruckeln: Abweichung der Lautstärke von ihrem eigenen Verlauf (gleitender Median 0,3 s)
       const hwr = frames(0.15), res = []; for (let k = 0; k < m; k++) res.push(Math.abs(lvC[k] - median(lvC.slice(Math.max(0, k - hwr), Math.min(m, k + hwr + 1)))));
       const rough = median(res); let rk = 0; for (let k = 1; k < m; k++) if (res[k] > res[rk]) rk = k; const roughAt = tOf(core[rk]);
-      profile = { pitch, breakMax, breakAt, roughAt, rough, voicedDur: m * fr.dt, startRel: startL - plateau, endRel: endL - plateau, maxDrop, slope, vStart: tOf(core[0]), vEnd: tOf(core[m - 1]), core: [tOf(core[0]), tOf(core[m - 1])] };
+      profile = { pitch, breakMax, breakAt, roughAt, rough, voicedDur: m * fr.dt, startRel: startL - plateau, endRel: endL - plateau, maxDrop, slope, slopeLate, vStart: tOf(core[0]), vEnd: tOf(core[m - 1]), core: [tOf(core[0]), tOf(core[m - 1])] };
     }
   }
   // Luft vor dem Laut: vom ersten Rauschen über dem Grundrauschen bis zum Einsetzen der Stimme (Tonhöhe erkennbar)
@@ -532,6 +611,18 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
         if (ok) { tGrip = tOf(k); gripLead = Math.max(0, tGrip - tVoice); /* ab Einsetzen der Stimme, Luft davor zählt nicht */ gripDb = envS[Math.min(n - 1, k + (D >> 1))] - envS[Math.max(0, k - (D >> 1))]; break; } }
     }
   }
+  // Stimmeinsatz: Wie plötzlich kommt die Stimme? Steilster Pegelanstieg über ONSET_SPAN_SEC rund um das Einsetzen der Stimme (dB pro s).
+  // Bezug ist der Pegel der Dehnung: Was mehr als ONSET_RANGE_DB darunter liegt, zählt als „noch still“ (macht den Wert unabhängig vom Grundrauschen).
+  let onset = null;
+  if (tVoice != null) {
+    const iV0 = Math.round((tVoice - fr.t0) / fr.dt), iEnd = iSlowEnd - iV0 > frames(0.5) ? iSlowEnd : iOff, pl = [];
+    for (let k = Math.round(iV0 + (iEnd - iV0) * 0.3); k <= Math.round(iV0 + (iEnd - iV0) * 0.8); k++) pl.push(envS[k]);
+    if (pl.length > 5) {
+      const P = median(pl), lo = P - S.ONSET_RANGE_DB, D = frames(S.ONSET_SPAN_SEC), lev = (i) => Math.max(lo, envS[clamp(i, 0, n - 1)]);
+      let best = 0, at = iV0; for (let k = iV0 - D; k <= Math.min(iEnd - D, iV0 + frames(S.ONSET_WINDOW_SEC)); k++) { const d = lev(k + D) - lev(k); if (d > best) { best = d; at = k; } }
+      onset = { rate: best / (D * fr.dt), at: tOf(clamp(at + (D >> 1), 0, n - 1)), level: P };
+    }
+  }
   let Amax = 0; for (let i = iOn; i <= iOff; i++) Amax = Math.max(Amax, A[i]);
   const restFlux = iOff - iSlowEnd > 4 ? median(flux.subarray(iSlowEnd, iOff + 1)) : null;
   const sf0 = iOn + frames(0.25), slowFlux = iSlowEnd - sf0 > 10 ? median(flux.subarray(sf0, iSlowEnd + 1)) : null;
@@ -543,7 +634,7 @@ function analyzeTake(x, sr, S, ref) {   // ref: optional die ersten 0,5 s der Au
       return { env, voiced, hfr, lfr, dt: fr.dt, t0: fr.t0, n }; })(),
     valid: true, ...base, A, Amax, dt: fr.dt, t0: fr.t0, n, tOn: tOf(iOn), tOff: tOf(iOff), tSlowEnd: tOf(iSlowEnd),
     voiced: tOf(iOff) - tOf(iOn), slowDur: tOf(iSlowEnd) - tOf(iOn), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
-    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale, tGrip, gripDb, gripLead,
+    medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale, tGrip, gripDb, gripLead, onset, tailFlux, tailLen,
   };
 }
 
@@ -562,61 +653,70 @@ function judge(t, word, L) {
     const m = { quiet: 'Zu leise oder zu viel Rauschen → näher ans Mikrofon, etwas lauter sprechen.', novoice: 'Keine Stimme erkannt → nochmal versuchen.', short: 'Aufnahme zu kurz → nochmal versuchen.' };
     return { pass: false, fatal: true, level: 'nochmal', lo, hi, items: [{ ok: false, text: m[t.reason] || m.short }] };
   }
-  const tgt = `Ziel${ref ? ' für dieses Wort' : ''}: ${f(lo)}–${f(hi)} s`;
   let whole = false;
   // 1. Dehnung der ersten Silbe: Länge
-  const restMissing = N >= 2 && (t.restDur < L.REST_MIN_SEC * (N - 1) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3));
-  if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: `Ganzes Wort gedehnt (${f(t.slowDur)} s am Stück). Nur die erste Silbe dehnen.` }); }
-  else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Fast normales Sprechtempo, kaum gedehnt. ${tgt}.` });
-  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz gedehnt (${f(t.slowDur, 2)} s). Für „Gut“ mindestens ${f(L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)} s.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
-  else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gedehnt (${f(t.slowDur)} s). ${tgt}.` });
-  else items.push({ ok: true, key: 'dur', text: `Dehnung passt (${f(t.slowDur)} s).` });
+  // Rest gesprochen? Entscheidend ist ein schneller Klangwechsel am Ende, nicht die Dauer (zügig gesprochene Silben sind nur 0,1–0,2 s lang)
+  const restMissing = N >= 2 && ((t.tailLen < L.REST_TAIL_MIN_SEC && t.restDur < L.REST_MIN_SEC && t.tailFlux < L.REST_TAIL_FLUX) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3));
+  if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: 'Das ganze Wort war gedehnt. Nur die erste Silbe dehnen, den Rest normal sprechen.' }); }
+  else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Das war fast normales Tempo. ${N >= 2 ? 'Die erste Silbe' : 'Das Wort'} deutlich länger ziehen.` });
+  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz. ${N >= 2 ? 'Die erste Silbe' : 'Das Wort'} noch ein bisschen länger ziehen.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
+  else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gezogen. ${N >= 2 ? 'Früher zum Rest des Wortes übergehen' : 'Früher zum Ende kommen'}.` });
+  else items.push({ ok: true, key: 'dur', text: 'Die Länge passt.' });
   // (Prüfung „Mundbewegung zu zackig“ entfernt: zu unzuverlässig)
   // 3. Rest des Wortes (nur bei mehrsilbigen Wörtern): normal schnell
   if (N >= 2 && !whole) {
-    const per = t.restDur / (N - 1);
-    if (t.restDur < L.REST_MIN_SEC * (N - 1) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3))
-      items.push({ ok: false, key: 'rest', text: 'Rest fehlt oder ist auch gedehnt. Nach der ersten Silbe normal weitersprechen.' });
-    else if (per > L.REST_SYL_MAX_SEC) items.push({ ok: false, key: 'restslow', text: `Rest in Zeitlupe (${f(per)} s pro Silbe). Ab der zweiten Silbe normal sprechen.` });
-    else items.push({ ok: true, key: 'rest', text: 'Rest des Wortes normal gesprochen.' });
+    const per = t.restDur / (N - 1), slowRest = per > L.REST_SYL_MAX_SEC || (t.restDur > L.REST_BASE_SEC + L.REST_PER_SYL_SEC * (N - 1) && t.restFlux != null && t.restFlux < L.REST_SLOW_FLUX);
+    if (restMissing) items.push({ ok: false, key: 'rest', text: 'Der Rest fehlt oder war auch gedehnt. Nach der ersten Silbe normal weitersprechen.' });
+    else if (slowRest) items.push({ ok: false, key: 'restslow', text: 'Der Rest war zu langsam. Ab der zweiten Silbe ganz normal sprechen.' });
+    else items.push({ ok: true, key: 'rest', text: 'Der Rest war normal gesprochen.' });
   }
   // 4. Pause mitten im Wort
   const brk = t.breaks.filter((b) => b[1] - b[0] >= L.BREAK_FAIL_SEC);
-  if (brk.length) items.push({ ok: false, key: 'break', text: 'Pause mitten im Wort. Durchgehend sprechen.' });
+  if (brk.length) items.push({ ok: false, key: 'break', text: 'Da war eine Pause mitten im Wort. Alles in einem Zug sprechen.' });
   // 5. Lautstärkeverlauf – nur über die stimmhaften Laute (Endlaute wie ch/s/t zählen nicht)
   const p = t.profile;
   if (p) {
-    if (p.startRel > L.START_HARD_DB) items.push({ ok: false, key: 'hard', text: `Anfang zu laut (${f(p.startRel, 0)} dB über der Mitte). Leise beginnen, gleichmäßig lauter werden.` });
-    else if (p.endRel < L.END_FADE_DB && p.slope < L.SLOPE_FADE) items.push({ ok: false, key: 'fade', text: `Lautstärke sinkt (am Ende ${f(-p.endRel, 0)} dB leiser). Gleichmäßig halten oder leicht ansteigen lassen.` });
-    else if (L.SLOPE_MIN != null && p.slope < L.SLOPE_MIN) items.push({ ok: false, key: 'flat', text: 'Lautstärke bleibt flach. Leise beginnen, gleichmäßig lauter werden.' });
-    else items.push({ ok: true, key: 'loud', text: p.slope >= L.SLOPE_RISING ? 'Weicher Einstieg, die Lautstärke steigt sanft an – genau richtig.' : 'Weicher Einstieg, Lautstärke gleichmäßig.' });
+    // Einsatz: kommt die Stimme schlagartig UND sofort laut, oder ist der Anfang viel lauter als die Mitte? Bei Verschlusslaut + Vokal (Ta-, Ba-) ist der Sprung normal.
+    // Tempo allein reicht nicht: Auch gute Vorbilder setzen teils schnell ein (Gra, Bru), bleiben dabei aber leiser als in der Mitte.
+    const abrupt = !!t.onset && !word.stopStart && t.onset.rate > Math.max(L.ONSET_RATE, ref && ref.onset ? ref.onset * 1.1 : 0);
+    if (p.startRel > L.START_HARD_DB || (abrupt && p.startRel > L.ONSET_HARD_DB)) items.push({ ok: false, key: 'hard', text: 'Die Stimme kam zu hart. Ganz leise ansetzen und erst dann lauter werden.' });
+    else if (abrupt && L.ONSET_FULL_DB != null && p.startRel > L.ONSET_FULL_DB) items.push({ ok: false, key: 'onset', text: 'Der Einsatz war noch etwas plötzlich. Leiser anfangen, die Stimme langsam kommen lassen.' });
+    else items.push({ ok: true, key: 'onset', text: 'Weicher Einsatz.' });
+    // Verlauf danach: ohne den Einsatz selbst gemessen
+    const late = p.slopeLate != null ? p.slopeLate : p.slope;
+    if (late < L.SLOPE_FADE || (p.endRel < L.END_FADE_DB && p.slope < L.SLOPE_FADE)) items.push({ ok: false, key: 'fade', text: 'Du wirst zum Ende leiser. Andersherum: leise anfangen, bis zum Ende lauter werden.' });
+    else if (L.SLOPE_MIN != null && late < L.SLOPE_MIN) items.push({ ok: false, key: 'flat', text: 'Die Lautstärke bleibt gleich. Leise beginnen und gleichmäßig lauter werden.' });
+    else items.push({ ok: true, key: 'loud', text: late >= L.SLOPE_RISING ? 'Wird gleichmäßig lauter.' : 'Lautstärke gleichmäßig.' });
   }
   // 6. Stimmlage und Stimmführung (nur an der gedehnten Stelle): Tonhöhe, Stimmabbrüche, Ruckeln
   const q = p && p.pitch;
   if (q) {
-    if (q.jumps > L.PITCH_STEPS_MAX || q.wobble > L.PITCH_WOBBLE_MAX) items.push({ ok: false, key: 'pitch', text: `Tonhöhe ${q.jumps > L.PITCH_STEPS_MAX ? 'springt' : 'wackelt'}. Stimme gleichmäßig tragen.` });
-    else if (q.drift != null && q.drift < L.PITCH_DRIFT_MIN_ST) items.push({ ok: false, key: 'air', text: `Tonhöhe sackt gegen Ende ab (${f(-q.drift)} Halbtöne), die Luft wird knapp. Etwas kürzer dehnen.` });
+    if (q.jumps > L.PITCH_STEPS_MAX || q.wobble > L.PITCH_WOBBLE_MAX) items.push({ ok: false, key: 'pitch', text: `Die Tonhöhe ${q.jumps > L.PITCH_STEPS_MAX ? 'springt' : 'wackelt'}. Auf einem ruhigen Ton bleiben.` });
+    else if (q.drift != null && q.drift < L.PITCH_DRIFT_MIN_ST) items.push({ ok: false, key: 'air', text: 'Die Tonhöhe sackt zum Ende ab, die Luft wird knapp. Vorher ruhig einatmen oder etwas kürzer dehnen.' });
     else items.push({ ok: true, key: 'pitch', text: 'Tonhöhe ruhig und gleichmäßig.' });
   }
   if (p) {
-    if (p.breakMax > L.VOICE_BREAK_MAX_SEC) items.push({ ok: false, key: 'voicebreak', text: 'Stimme setzt zwischendurch aus. Durchgehend schwingen lassen.' });
-    if (p.rough > L.ROUGH_MAX) items.push({ ok: false, key: 'rough', text: 'Lautstärke ruckelt. Gleichmäßig führen.' });
+    if (p.breakMax > L.VOICE_BREAK_MAX_SEC) items.push({ ok: false, key: 'voicebreak', text: 'Die Stimme setzt zwischendurch aus. Durchgehend schwingen lassen.' });
+    if (p.rough > L.ROUGH_MAX) items.push({ ok: false, key: 'rough', text: 'Die Lautstärke ruckelt. Ganz gleichmäßig lauter werden.' });
   }
   // 7. Luft vor dem Laut (nur bei Wörtern, die mit Vokal oder stimmhaftem Laut beginnen; pro Wort ein-/ausschaltbar)
   if (word.airCheck && t.airDur != null) {
     const refAir = ref && ref.air != null ? ref.air : L.AIR_REF_DEFAULT_SEC, lim = Math.max(L.AIR_MIN_SEC, refAir + L.AIR_EXTRA_SEC);
-    if (t.airDur > lim) items.push({ ok: false, key: 'airstart', text: `Luft vor dem Laut, Stimme früher einsetzen (${f(t.airDur, 2)} s Luft vor der Stimme, Vorlage ${f(refAir, 2)} s).` });
+    if (t.airDur > lim) items.push({ ok: false, key: 'airstart', text: 'Vor der Stimme kam Luft. Die Stimme sofort einsetzen lassen, ohne vorher auszuatmen.' });
     else items.push({ ok: true, key: 'airstart', text: 'Stimme setzt ohne Luft davor ein.' });
   }
   // 8. Einatmen hörbar (direkt vor dem Wort; wie der Luft-Check nur bei Wörtern mit Vokal/stimmhaftem Anfang, sonst ist Rauschen davor ein Mitlaut)
   if (L.INHALE_HINT && word.airCheck && t.inhaleDur != null && t.inhaleDur >= L.INHALE_HINT_MIN_SEC)
-    items.push({ ok: false, key: 'inhale', text: `Einatmen hörbar (${f(t.inhaleDur, 2)} s). Ruhig und leise einatmen, dann weich einsetzen.` });
+    items.push({ ok: false, key: 'inhale', text: 'Das Einatmen war hörbar. Ruhig und leise einatmen, dann weich einsetzen.' });
   const MAJOR = ['fast', 'whole', 'rest', 'break', 'hard', 'voicebreak'];
   items.forEach((i) => { if (!i.ok) i.sev = MAJOR.includes(i.key) ? 'major' : 'minor'; });
   const bad = items.filter((i) => !i.ok), level = !bad.length ? 'gut' : bad.some((i) => i.sev === 'major') ? 'nochmal' : 'fast';
   bad.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'major' ? -1 : 1));
   return { pass: level === 'gut', level, items: [...bad, ...items.filter((i) => i.ok)], lo, hi };
 }
+
+// Beginnt das Wort mit Verschlusslaut direkt vor einem Vokal (Ta-, Ba-, Ki-)? Dann springt die Lautstärke von Natur aus.
+function stopStart(text) { const p = wordPhones(text); return p.length > 1 && 'PB'.includes(p[0].c) && p[1].c === 'V'; }
 
 
 // ---------- Zuordnung der Laute zu den Buchstaben des Wortes ----------
@@ -632,6 +732,9 @@ function wordPhones(text) {
     const r = t.slice(i), c = t[i], nx = t[i + 1], pv = t[i - 1], at = (s) => r.startsWith(s);
     if (i === 0 && at('sch')) { push(3, 'F'); i += 3; continue; }
     if (i === 0 && (at('st') || at('sp'))) { out.push({ g: orig[0], c: 'F' }); i += 1; continue; }
+    if (i === 0 && /^ch(or|ao|ara|ro|ri|lo)/.test(t)) { push(2, 'P'); i += 2; continue; }                  // Chor, Chaos, Charakter: k
+    if (i === 0 && c === 'y' && isV(nx)) { push(1, 'Z'); i += 1; continue; }                              // Yoga, Yacht: j
+    if (i === 0 && /^v(as|an|am|ul|id|io|il|ik|ent|eg)/.test(t)) { push(1, 'Z'); i += 1; continue; }     // Vase, Vulkan, Video: w
     if (at('tsch')) { out.push({ g: orig[i], c: 'P' }); out.push({ g: orig.substr(i + 1, 3), c: 'F' }); i += 4; continue; }
     if (at('sch')) { push(3, 'F'); i += 3; continue; }
     if (at('ch')) { push(2, 'F'); i += 2; continue; }
@@ -749,29 +852,32 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
                 del(k) { try { localStorage.removeItem(k); } catch (e) { /* gesperrt */ } } };
 const showBanner = (m) => { $('banner').textContent = m; $('banner').hidden = !m; };
 // Aufnahme-Bedienelemente: Hauptseite oder Testmodus
-const UI_MAIN = { btn: 'rec', status: 'status', meter: 'meter', wrap: 'meterWrap', base: '', idle: '● Sprechen', mode: 'main' };
-const UI_TEST = { btn: 'testRec', status: 'testStatus', meter: 'testMeter', wrap: 'testMeterWrap', base: 'btn primary ', idle: '● Aufnehmen', mode: 'test' };
-let RU = UI_MAIN;
+const UI_MAIN = { btn: 'rec', status: 'status', mode: 'main' };
+const UI_TEST = { btn: 'testRec', status: 'testStatus', meter: 'testMeter', wrap: 'testMeterWrap', mode: 'test' };
+let RU = UI_MAIN, practice = 'screenMain';                              // practice: Übungs- oder Ergebnisseite (dahin führt „Zurück“)
 const setStatus = (t) => { $(RU.status).textContent = t; };
 function show(name) {
-  const nu = name === 'screenTest' ? UI_TEST : UI_MAIN;
-  if (nu !== RU) { if (rec) { teardown(); rec = null; } setRecUI('idle'); RU = nu; setRecUI('idle'); }
+  const nu = name === 'screenTest' ? UI_TEST : UI_MAIN, pr = name === 'screenMain' || name === 'screenFb';
+  if (rec && (nu !== RU || !pr) && !(nu === RU && nu === UI_TEST)) { teardown(); rec = null; }
+  if (nu !== RU) { setRecUI('idle'); RU = nu; }
+  stopPlay(); if (pr) practice = name;
   for (const s of ['screenMain', 'screenFb', 'screenSet', 'screenTest', 'screenLog']) $(s).hidden = s !== name;
-  $('bar').hidden = name !== 'screenMain'; window.scrollTo(0, 0);
+  $('bar').hidden = $('dock').hidden = !pr; $('markTher').classList.toggle('off', name !== 'screenFb');
+  if (!rec) setRecUI('idle'); window.scrollTo(0, 0);
 }
 
 // ---------- Wörter ----------
 let words = [], deck = [], cur = null, lastResult = null, showSyl = store.get('dehn_syl', '0') === '1';
 const parseWords = (txt) => txt.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => {
   const parts = l.split('|').map((p) => p.trim()).filter(Boolean), text = parts.join('');
-  return { parts, text, syl: parts.length, ref: REF_WORDS[text.toLowerCase()] || null };
+  return { parts, text, syl: parts.length, ref: REF_WORDS[text.toLowerCase()] || null, stopStart: stopStart(text) };
 });
 // Luft-Check pro Wort: Standard aus dem ersten Laut, eigene Wahl wird gespeichert
 let airPref = {}; try { airPref = JSON.parse(store.get('dehn_air', '{}')) || {}; } catch (e) { airPref = {}; }
 const airDefault = (w) => { const p = wordPhones(w.text)[0]; return !!p && SETTINGS.AIR_START_CLASSES.includes(p.c); };
 const airOn = (w) => (w.text in airPref ? !!airPref[w.text] : airDefault(w));
 // Gespeicherte Liste = unveränderte alte Standardliste? Dann verwerfen, damit neue Wörter ankommen (Prüfsumme der alten Listen)
-const WORDS_OLD_DEFAULTS = ['1qyy3ob:1352'];
+const WORDS_OLD_DEFAULTS = ['1qyy3ob:1352', '16x8cqa:2570'];
 const wordsHash = (s) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36) + ':' + s.length; };
 function saveWordsText(txt) { if (txt.trim() === WORDS_DEFAULT.trim() || WORDS_OLD_DEFAULTS.includes(wordsHash(txt))) store.del('dehn_words'); else store.set('dehn_words', txt); }
 function loadWords() {
@@ -788,21 +894,22 @@ function nextWord() {
 function renderWord() {
   const w = $('word'); w.textContent = '';
   cur.parts.forEach((p, i) => {
-    if (showSyl && i) { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '·'; w.append(s); }
+    if (i) { const s = document.createElement('span'); if (showSyl) { s.className = 'sep'; s.textContent = '·'; w.append(s, document.createElement('wbr')); } else w.append('\u00AD'); }   // nur an Silbengrenzen umbrechen
     const sp = document.createElement('span'); if (showSyl && cur.syl > 1 && i === 0) sp.className = 'first'; sp.textContent = p; w.append(sp);
   });
+  const n = cur.text.length + (showSyl ? (cur.syl - 1) * 0.6 : 0);     // Schriftgröße so, dass das Wort möglichst in eine Zeile passt
+  w.style.fontSize = clamp(Math.min(window.innerWidth, 520) * 0.9 / (n * 0.6), 34, 76) + 'px';
   $('hint').textContent = !showSyl ? '' : cur.syl > 1 ? 'Nur die blaue Silbe dehnen, den Rest normal sprechen.' : 'Jeden Laut dehnen und ineinander gleiten lassen.';
-  $('sylBtn').classList.toggle('on', showSyl); setStatus('');
-  const ao = airOn(cur); $('airBtn').classList.toggle('on', ao); $('airBtn').textContent = ao ? 'Luft-Check ✓' : 'Luft-Check';
+  $('sylBtn').classList.toggle('on', showSyl); setStatus(''); $('airBtn').classList.toggle('on', airOn(cur));
 }
 $('airBtn').addEventListener('click', () => {
   const v = !airOn(cur); if (v === airDefault(cur)) delete airPref[cur.text]; else airPref[cur.text] = v; store.set('dehn_air', JSON.stringify(airPref));
   renderWord(); setStatus(v ? `Luft-Check für „${cur.text}“ an: Hinweis, wenn vor der Stimme Luft entweicht.` : `Luft-Check für „${cur.text}“ aus.`);
 });
 $('sylBtn').addEventListener('click', () => { showSyl = !showSyl; store.set('dehn_syl', showSyl ? '1' : '0'); renderWord(); });
-// Live-Graph beim Sprechen (Lautstärke wie im Ergebnis-Graph, dazu die Tonhöhe)
+// Live-Graph beim Sprechen (Lautstärke wie im Ergebnis-Graph)
 let liveOn = store.get('dehn_live', '0') === '1';
-function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); $('liveBtn').textContent = liveOn ? 'Live ✓' : 'Live'; }
+function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); }
 $('liveBtn').addEventListener('click', () => { liveOn = !liveOn; store.set('dehn_live', liveOn ? '1' : '0'); renderLiveBtn(); if (!liveOn) $('live').hidden = true;
   setStatus(liveOn ? 'Live-Graph an: Beim Sprechen siehst du, wie die Lautstärke ansteigt.' : 'Live-Graph aus.'); });
 renderLiveBtn();
@@ -837,26 +944,43 @@ async function resampleTo(samples, sr, target) {
   return (await off.startRendering()).getChannelData(0);
 }
 function setRecUI(state) {
-  const b = $(RU.btn); b.className = RU.base + (state === 'listen' ? 'listen' : state === 'speak' ? 'speak' : '');
+  const b = $(RU.btn), cls = state === 'listen' || state === 'speak' ? state : '';
   b.disabled = state === 'arm' || state === 'busy';
-  b.textContent = { idle: RU.idle, arm: 'Moment …', listen: 'Jetzt sprechen', speak: 'Ich höre … (fertig? tippen)', busy: 'Auswertung …' }[state];
-  $(RU.wrap).hidden = !(state === 'arm' || state === 'listen' || state === 'speak');
+  if (RU === UI_TEST) {
+    b.className = 'btn primary ' + cls; b.textContent = { idle: '● Aufnehmen', arm: 'Moment …', listen: 'Jetzt sprechen', speak: 'Ich höre … (fertig? tippen)', busy: 'Auswertung …' }[state];
+    $(RU.wrap).hidden = !(state === 'arm' || cls); return;
+  }
+  b.className = cls; b.style.setProperty('--lvl', 0); $('status').className = 'status ' + cls; $('next').disabled = state === 'busy';
+  $('recCap').textContent = { idle: $('screenFb').hidden ? 'Sprechen' : 'Nochmal', arm: 'Moment', listen: 'Abbrechen', speak: 'Fertig', busy: 'Moment' }[state];
+  if (state !== 'idle') setStatus({ arm: 'Kurz still sein …', listen: 'Jetzt sprechen', speak: 'Ich höre …', busy: 'Auswertung …' }[state]);
 }
-function recClick() { getAC().resume(); if (!rec) startRecording(); else if (rec.phase === 'speak') finishRecording(); else if (rec.phase === 'listen') cancelRecording('Abgebrochen.'); }
+const setLevel = (v) => { if (RU === UI_MAIN) $('rec').style.setProperty('--lvl', v.toFixed(2)); else $(RU.meter).style.width = v * 100 + '%'; };
+function recClick() {
+  getAC().resume();
+  if (rec) { if (rec.phase === 'speak') finishRecording(); else if (rec.phase === 'listen') cancelRecording('Abgebrochen.'); return; }
+  if (practice === 'screenFb' && RU === UI_MAIN) show('screenMain');     // „Nochmal“: dasselbe Wort, sofort aufnehmen
+  startRecording();
+}
 $('rec').addEventListener('click', recClick);
+$('next').addEventListener('click', () => {                             // nach einem Versuch oder mitten in der Aufnahme: neues Wort und sofort weiter aufnehmen, sonst nur blättern
+  getAC().resume(); const go = !!rec || practice === 'screenFb'; if (rec) { teardown(); rec = null; }
+  nextWord(); if (go) startRecording();
+});
 
+let starting = false;
 async function startRecording() {
-  if (rec) return;
-  showBanner(''); const ctx0 = getAC(), resumed = ctx0.resume();       // im Klick sofort wecken (iPhone)
+  if (rec || starting) return;
+  starting = true; const home = RU === UI_MAIN ? 'screenMain' : 'screenTest'; showBanner(''); stopPlay(); const ctx0 = getAC(), resumed = ctx0.resume();       // im Klick sofort wecken (iPhone)
   try {
     const live = micStream && micStream.active && micStream.getAudioTracks().every((tr) => tr.readyState === 'live' && tr.enabled);
     if (!live)
       // ohne automatische Pegelregelung/Rauschfilter, sonst wird der Lautstärkeverlauf verfälscht
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
-    showBanner('Mikrofon nicht verfügbar: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert – in den Browser-Einstellungen erlauben.' : e.message)); return;
+    showBanner('Mikrofon nicht verfügbar: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert – in den Browser-Einstellungen erlauben.' : e.message)); starting = false; return;
   }
-  const ctx = ctx0; try { await resumed; } catch (e) { /* weiter */ }
+  const ctx = ctx0; try { await resumed; } catch (e) { /* weiter */ } starting = false;
+  if ($(home).hidden) return;   // inzwischen weggeblättert
   const src = ctx.createMediaStreamSource(micStream), hp = ctx.createBiquadFilter(), an = ctx.createAnalyser(), mute = ctx.createGain(), proc = ctx.createScriptProcessor(4096, 1, 1);
   hp.type = 'highpass'; hp.frequency.value = SETTINGS.REC_HIGHPASS_HZ;      // Brummen, Rumpeln, Tischklopfen (tiefe Frequenzen) weg
   an.fftSize = 2048; mute.gain.value = 0; const chunks = [], t0 = performance.now();   // 2048 Werte für die Tonhöhe, Pegel wie bisher aus den letzten 1024
@@ -865,7 +989,7 @@ async function startRecording() {
   rec = { mode: RU.mode, phase: 'arm', t0, chunks, nodes: [src, hp, proc, mute], sr: ctx.sampleRate, base: [], voiceMs: 0, silenceMs: 0, voicedTotal: 0, speakStart: 0, last: performance.now(), baseDb: -70 };
   const live = liveOn && rec.mode === 'main' ? { pts: [], start: 0, lastT: -1 } : null;
   $('live').hidden = !live; if (live) drawLive(live);
-  setRecUI('arm'); setStatus('Kurz still sein …');
+  setRecUI('arm'); if (rec.mode === 'test') setStatus('Kurz still sein …');
   const buf = new Float32Array(an.fftSize), thr = { arm: SETTINGS.REC_ARM_MS, noVoice: 20000, silence: SETTINGS.REC_SILENCE_MS, minVoice: SETTINGS.REC_MIN_VOICE_MS, maxSpeak: SETTINGS.REC_MAX_SPEAK_MS };
   const loop = () => {
     if (!rec) return;
@@ -885,13 +1009,13 @@ async function startRecording() {
       for (let k = add.length - 1; k >= 0; k--) live.pts.push(add[k]); if (add.length) live.lastT = add[0].t;
       drawLive(live);
     }
-    $(RU.meter).style.width = clamp((db + 60) / 50, 0, 1) * 100 + '%';
+    setLevel(clamp((db + 60) / 50, 0, 1));
     if (rec.phase === 'arm') {
       if (el >= SETTINGS.REC_SKIP_MS) rec.base.push(db);              // Klick nicht in die Rauschmessung
-      if (el >= thr.arm) { const okv = rec.base.filter((v) => v > -100); rec.baseDb = okv.length ? percentile(okv, 50) : -70; /* Anfangs-Nullen ignorieren, robust falls man schon spricht */ rec.phase = 'listen'; setRecUI('listen'); setStatus('Sprich das Wort, ich höre, wann du fertig bist.'); }
+      if (el >= thr.arm) { const okv = rec.base.filter((v) => v > -100); rec.baseDb = okv.length ? percentile(okv, 50) : -70; /* Anfangs-Nullen ignorieren, robust falls man schon spricht */ rec.phase = 'listen'; setRecUI('listen'); if (rec.mode === 'test') setStatus(''); }
     } else if (rec.phase === 'listen') {
       rec.voiceMs = db > rec.baseDb + SETTINGS.REC_VOICE_DB ? rec.voiceMs + dtMs : 0;
-      if (rec.voiceMs >= 150) { rec.phase = 'speak'; rec.silenceMs = 0; rec.voicedTotal = rec.voiceMs; rec.speakStart = now; setRecUI('speak'); setStatus(''); }
+      if (rec.voiceMs >= 150) { rec.phase = 'speak'; rec.silenceMs = 0; rec.voicedTotal = rec.voiceMs; rec.speakStart = now; setRecUI('speak'); }
       else if (el > thr.arm + thr.noVoice) return cancelRecording('Keine Stimme gehört. Nochmal tippen und sprechen.');
     } else if (rec.phase === 'speak') {
       if (db > rec.baseDb + SETTINGS.REC_VOICE_DB) rec.voicedTotal += dtMs;
@@ -908,15 +1032,16 @@ async function startRecording() {
 function teardown() { cancelAnimationFrame(rec.raf); rec.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } }); }
 function cancelRecording(msg) { teardown(); rec = null; setRecUI('idle'); setStatus(msg); }
 async function finishRecording() {
-  const r = rec; teardown(); rec = null; setRecUI('busy'); setStatus('');
+  const r = rec, word = cur; teardown(); rec = null; setRecUI('busy');
   try {
     const raw = new Float32Array(r.chunks.reduce((n, c) => n + c.length, 0)); let o = 0;
     for (const c of r.chunks) { raw.set(c, o); o += c.length; }
+    let hot = 0; for (let i = 0; i < raw.length; i++) if (Math.abs(raw[i]) >= SETTINGS.CLIP_LEVEL) hot++;
     const smp = await resampleTo(raw, r.sr, ANALYSIS_SR);
     if (r.mode === 'test') { setRecUI('idle'); testFromRecording(smp); return; }
-    const res = evaluateRecording(smp, cur);
-    showResult(res.t, res.j);
-    logPrepare(res, cur);                                              // nur vormerken, gespeichert wird erst per „☆ Speichern“
+    const res = evaluateRecording(smp, word); res.t.clipped = hot > raw.length * SETTINGS.CLIP_MIN_SHARE;
+    showResult(res.t, res.j, res.audio); setStatus('');
+    logPrepare(res, word);                                              // nur vormerken, gespeichert wird erst per „☆ Speichern“
   } catch (e) { console.error(e); showBanner('Auswertung fehlgeschlagen: ' + (e.message || e)); }
   setRecUI('idle');
 }
@@ -931,40 +1056,67 @@ function normalizePeak(x) {                                          // Lautstä
 function evaluateRecording(raw, word) {
   const all = normalizePeak(raw), ref = all.subarray(0, Math.min(all.length, Math.round(SETTINGS.NOISE_REF_SEC * ANALYSIS_SR)));
   const reg = findWordRegion(all, ANALYSIS_SR, SETTINGS), samples = reg ? all.subarray(reg.start, reg.end) : all;   // nur der Abschnitt mit dem Wort
-  const air = airOn(word), t = analyzeTake(samples, ANALYSIS_SR, SETTINGS, ref), j = judge(t, Object.assign({}, word, { airCheck: air }), LIMITS);
+  const air = airOn(word), t = analyzeTake(samples, ANALYSIS_SR, SETTINGS, ref, word.syl), j = judge(t, Object.assign({}, word, { airCheck: air }), LIMITS);
   j.airCheck = air;
   return { t, j, audio: reg ? raw.subarray(reg.start, reg.end) : raw };
 }
-const valuesText = (t, j) => t.valid ? `Start ${fmt(t.tOn, 2)} s · Dehnung ${fmt(t.slowDur, 2)} s · Anstieg ${Math.round(t.rise * 1000)} ms` + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
+const valuesText = (t, j) => t.valid ? `Dehnung ${fmt(t.slowDur, 2)} s` + (t.onset ? ` · Einsatz ${Math.round(t.onset.rate)} dB/s` : '') + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
 
 // ---------- Rückmeldung ----------
 const TITLES = { fast: 'Zu schnell', short: 'Etwas zu kurz gedehnt', long: 'Zu lang gedehnt', whole: 'Ganzes Wort gedehnt', rest: 'Rest des Wortes fehlt',
-  restslow: 'Rest in Zeitlupe', flux: 'Übergänge zu zackig', break: 'Pause im Wort', hard: 'Anfang zu laut', fade: 'Lautstärke sinkt', flat: 'Lautstärke steigt nicht an',
-  pitch: 'Tonhöhe unruhig', air: 'Luft wird knapp', voicebreak: 'Stimmabbruch', rough: 'Lautstärke ruckelt', word: 'Anderes Wort?', airstart: 'Luft vor dem Laut', inhale: 'Einatmen hörbar' };
+  restslow: 'Rest zu langsam', break: 'Pause im Wort', hard: 'Einsatz zu hart', onset: 'Einsatz etwas plötzlich', fade: 'Wird leiser', flat: 'Wird nicht lauter',
+  pitch: 'Tonhöhe unruhig', air: 'Luft wird knapp', voicebreak: 'Stimme setzt aus', rough: 'Lautstärke ruckelt', airstart: 'Luft vor dem Laut', inhale: 'Einatmen hörbar' };
 const LEVEL_TEXT = { gut: 'Gut ✓', fast: 'Fast', nochmal: 'Nochmal' };
-function showResult(t, j) {
-  lastResult = { t, j, word: cur };
+// Die Kriterien der Ergebniszeile und welche Fehler dazugehören
+const CRITERIA = [['Einsatz', ['hard', 'onset']], ['Dauer', ['fast', 'short', 'long', 'whole']], ['Lauter', ['fade', 'flat', 'loud']], ['Stimme', ['pitch', 'air', 'voicebreak', 'rough', 'break']], ['Rest', ['rest', 'restslow']], ['Luft', ['airstart', 'inhale']]];
+let lastTry = null;                                                     // voriger Versuch: für „besser als eben“
+function showResult(t, j, audio) {
+  lastResult = { t, j, word: cur, audio: audio || null };
   show('screenFb');
   $('fbWord').textContent = cur.parts.join(' · ');
-  const bad = j.items.filter((i) => !i.ok), v = $('verdict'), lv = j.level || (j.pass ? 'gut' : 'nochmal');
-  v.className = 'verdict ' + (lv === 'gut' ? 'ok' : lv === 'fast' ? 'fast' : 'bad');
-  v.textContent = lv === 'gut' ? 'Gut ✓ – sehr gut prolongiert' : `${LEVEL_TEXT[lv]} – ${(bad[0] && TITLES[bad[0].key]) || 'noch nicht ganz'}`;
-  const more = $('strictness').value === 'streng' ? bad.slice(1, 3).map((i) => TITLES[i.key]).filter(Boolean) : [];   // „normal“: nur der wichtigste Fehler
+  const strict = $('strictness').value === 'streng', bad = j.items.filter((i) => !i.ok), lv = j.level || 'nochmal', good = lv === 'gut';
+  $('verdict').className = 'verdict ' + (good ? 'ok' : lv === 'fast' ? 'fast' : 'bad'); $('verdict').textContent = LEVEL_TEXT[lv];
+  const say = (it) => { $('fbText').textContent = it.text; };
+  if (good) $('fbText').textContent = 'Weich eingesetzt, gleichmäßig gedehnt.'; else say(bad[0]);
+  // Kriterien: ✓ passt, ! fast, ✗ nochmal. Antippen zeigt den Satz dazu. („normal“ zeigt nur den wichtigsten Fehler, ohne Zeile)
+  const box = $('crit'), failed = new Set(); box.textContent = ''; box.hidden = !strict || !t.valid;
+  if (t.valid) for (const [name, keys] of CRITERIA) {
+    const its = j.items.filter((i) => keys.includes(i.key) || (name === 'Dauer' && i.key === 'dur')); if (!its.length) continue;
+    const it = its.find((i) => !i.ok) || its[0], b = document.createElement('button'), st = it.ok ? 'ok' : it.sev === 'major' ? 'bad' : 'warn';
+    if (!it.ok) failed.add(name);
+    b.className = st; b.innerHTML = `<b>${{ ok: '✓', warn: '!', bad: '✗' }[st]}</b>${name}`; if (it === bad[0]) b.classList.add('sel');
+    b.addEventListener('click', () => { say(it); for (const x of box.children) x.classList.toggle('sel', x === b); }); box.append(b);
+  }
+  const better = lastTry && lastTry.text === cur.text && t.valid ? [...lastTry.failed].filter((k) => !failed.has(k)) : [];
+  $('fbNote').textContent = t.clipped ? 'Aufnahme übersteuert: Handy etwas weiter weg halten, sonst ist das Ergebnis ungenau.' : t.valid && t.snr < SETTINGS.NOISY_SNR_DB ? 'Es ist recht laut um dich herum, das Ergebnis ist ungenauer.'
+    : better.length ? `Besser als eben: ${better.join(' und ')} ${better.length > 1 ? 'passen' : 'passt'} jetzt.` : '';
+  lastTry = t.valid ? { text: cur.text, failed } : null;
   let ch = null, marks = new Set(), w0 = null;
-  if (t.valid) { try { ch = buildChunks(t, cur); ($('strictness').value === 'streng' ? bad : bad.slice(0, 1)).forEach((it, k) => { const w = issueWhere(it, t, ch, cur); if (w) { w.idx.forEach((i) => marks.add(i)); if (k === 0) w0 = w; } }); } catch (e) { console.warn(e); ch = null; } }
-  $('fbText').textContent = lv === 'gut' ? '' : bad[0].text + (w0 && w0.text ? ' Stelle: ' + w0.text + '.' : '') + (more.length ? ' Außerdem: ' + more.join(', ') + '.' : '');
-  $('vals').textContent = valuesText(t, j);
+  if (t.valid) { try { ch = buildChunks(t, cur); (strict ? bad : bad.slice(0, 1)).forEach((it, k) => { const w = issueWhere(it, t, ch, cur); if (w) { w.idx.forEach((i) => marks.add(i)); if (k === 0) w0 = w; } }); } catch (e) { console.warn(e); ch = null; } }
   logMarkReset();
-  lastResult.ch = ch; lastResult.marks = marks; lastResult.markT = lv !== 'gut' && w0 && w0.time != null ? w0.time : null; $('legWhere').hidden = !(marks.size && lv !== 'gut');
-  const good = lv === 'gut';
-  $('again').textContent = good ? 'Noch einmal' : 'Nochmal versuchen';
-  $('next').textContent = good ? 'Nächstes Wort ▸' : 'Überspringen ▸';
-  $('next').className = 'btn' + (good ? ' primary' : ''); $('again').className = 'btn' + (good ? '' : ' primary');
-  $('plot').hidden = !t.valid; $('legTarget').parentElement.hidden = !t.valid;
-  if (t.valid) requestAnimationFrame(() => drawPlot(t, j, cur, ch, good ? new Set() : marks, lastResult.markT));
+  lastResult.ch = ch; lastResult.marks = good ? new Set() : marks; lastResult.markT = !good && w0 && w0.time != null ? w0.time : null;
+  $('fbGraph').hidden = !t.valid; $('playBtn').hidden = !audio; $('legGrip').hidden = t.tGrip == null; $('vals').innerHTML = valuesTable(t, j);
+  if (t.valid) requestAnimationFrame(redraw);
 }
-$('next').addEventListener('click', () => { getAC().resume(); nextWord(); startRecording(); });   // direkt weiter aufnehmen
-$('again').addEventListener('click', () => { getAC().resume(); show('screenMain'); setStatus(''); startRecording(); });   // direkt wieder aufnehmen
+const redraw = () => { const r = lastResult; if (r && r.t.valid && !$('screenFb').hidden) r.X = drawPlot(r.t, r.j, r.word, r.ch, r.marks, r.markT); };
+function valuesTable(t, j) {
+  if (!t.valid) return ''; const p = t.profile || {}, q = p.pitch || {}, L = LIMITS, rows = [['', 'du', 'gut']];
+  rows.push(['Dehnung', fmt(t.slowDur, 2) + ' s', `${fmt(Math.min(L.SHORT_HINT ? L.SHORT_MIN_SEC : j.lo * L.TOO_FAST_FRACTION, j.lo))}–${fmt(j.hi)} s`]);
+  if (t.onset && p.startRel != null) rows.push(['Einsatz', `${Math.round(t.onset.rate)} dB/s, Anfang ${fmt(p.startRel)} dB`, `unter ${L.ONSET_RATE} dB/s oder unter ${fmt(L.ONSET_FULL_DB == null ? L.ONSET_HARD_DB : L.ONSET_FULL_DB)} dB`]);
+  if (p.slopeLate != null) rows.push(['Lauter werden', fmt(p.slopeLate) + ' dB/s', 'über ' + fmt(L.SLOPE_MIN == null ? L.SLOPE_FADE : L.SLOPE_MIN)]);
+  if (q.wobble != null) rows.push(['Tonhöhe wackelt', fmt(q.wobble, 2) + ' Halbtöne', 'unter ' + fmt(L.PITCH_WOBBLE_MAX, 2)]);
+  if (p.breakMax != null) rows.push(['Stimme setzt aus', fmt(p.breakMax, 2) + ' s', 'unter ' + fmt(L.VOICE_BREAK_MAX_SEC, 2)]);
+  if (lastResult.word.syl > 1) rows.push(['Rest des Wortes', fmt(t.restDur, 2) + ' s', '']);
+  if (j.airCheck && t.airDur != null) rows.push(['Luft vor der Stimme', fmt(t.airDur, 2) + ' s', 'unter ' + fmt(L.AIR_MIN_SEC, 2)]);
+  if (t.tGrip != null) rows.push(['Schleifpunkt nach', fmt(t.gripLead, 2) + ' s', '']);
+  return '<table class="ttab">' + rows.map((r, i) => '<tr>' + r.map((c) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('') + '</tr>').join('') + '</table>';
+}
+// Eigenen Versuch anhören, die Linie läuft im Graph mit
+$('playBtn').addEventListener('click', () => {
+  if (player && !player.paused) return stopPlay(); const r = lastResult; if (!r || !r.audio) return;
+  play({ wav: r.wav || (r.wav = wavBytes(r.audio, ANALYSIS_SR)) }); const me = player; $('playBtn').textContent = '■ Stopp'; me.onended = stopPlay;
+  const step = () => { if (player !== me || me.paused && me.currentTime > 0) return; if (r.X) { $('head').hidden = false; $('head').style.left = r.X(me.currentTime) + 'px'; } requestAnimationFrame(step); }; step();
+});
 
 // ---------- Wo im Wort? Laut-/Silbenzeile und Zuordnung der Fehler ----------
 // Verlässlich trennbar: Rauschlaute (sch, s, f, ch, h), Verschlusslaute (p, t, k, b, d, g) und die Grenze gedehnte Silbe / Rest.
@@ -975,15 +1127,13 @@ function buildChunks(t, word) {
   const tStart = al ? Math.min(al.seg[0].t0, t.tOn) : t.tOn, tEnd = t.tOff, sylT = [];
   if (parts.length === 1) sylT.push([tStart, tEnd]);
   else {
-    const se = clamp(t.tSlowEnd, tStart + 0.05, tEnd - 0.05), restLen = parts.slice(1).reduce((n, p) => n + p.length, 0); sylT.push([tStart, se]);
-    let a = se; parts.slice(1).forEach((p) => { const d = (tEnd - se) * p.length / restLen; sylT.push([a, a + d]); a += d; });
+    const se = clamp(t.tSlowEnd, tStart + 0.05, tEnd - 0.05); sylT.push([tStart, se], [se, tEnd]);   // gedehnte Silbe, normal gesprochener Rest
   }
   const chunks = [];
-  if (!al || al.conf < 0.6) { parts.forEach((p, s) => chunks.push({ label: p, t0: sylT[s][0], t1: sylT[s][1], syl: s })); return chunks; }
+  if (!al || al.conf < 0.6) { chunks.push({ label: parts[0], t0: sylT[0][0], t1: sylT[0][1], syl: 0 }); if (sylT[1]) chunks.push({ label: parts.slice(1).join(''), t0: sylT[1][0], t1: sylT[1][1], syl: 1 }); return chunks; }
   let li = 0; const phs = al.seg.map((sg) => { let s = ends.findIndex((e) => li < e); if (s < 0) s = parts.length - 1; li += sg.g.length; return { ...sg, syl: s }; });
-  parts.forEach((p, s) => {
-    const [s0, s1] = sylT[s];
-    if (s > 0) { chunks.push({ label: p, t0: s0, t1: s1, syl: s }); return; }   // Rest: je Silbe ein Block
+  sylT.forEach(([s0, s1], s) => {
+    const p = parts[s]; if (s > 0) { chunks.push({ label: parts.slice(1).join(''), t0: s0, t1: s1, syl: 1 }); return; }
     let curC = null; const list = [];
     for (const ph of phs.filter((x) => x.syl === 0)) {
       const a = clamp(ph.t0, s0, s1), b = clamp(ph.t1, s0, s1), son = SONOR.includes(ph.c);
@@ -1004,7 +1154,7 @@ function issueWhere(item, t, ch, word) {
   const syl0 = ch.map((c, i) => (c.syl === 0 ? i : -1)).filter((i) => i >= 0), rest = ch.map((c, i) => (c.syl > 0 ? i : -1)).filter((i) => i >= 0);
   const syl0Text = word.syl > 1 ? `in der gedehnten Silbe „${word.parts[0]}“` : '';
   switch (item.key) {
-    case 'hard': return { idx: [0], text: `am Anfang, bei ${lab(0)}` };
+    case 'hard': case 'onset': return { idx: [0], text: `am Anfang, bei ${lab(0)}`, time: t.onset ? t.onset.at : null };
     case 'airstart': return { idx: [0], text: `vor ${lab(0)}`, time: t.tAir };
     case 'inhale': return { idx: [0], text: `vor ${lab(0)}`, time: t.tInhale };
     case 'pitch': return q.jumpAts && q.jumpAts.length ? at(q.jumpAts[0]) : { idx: syl0, text: syl0Text };
@@ -1063,7 +1213,6 @@ function drawPlot(t, j, word, ch, marks, markT) {
     const xg = X(t.tGrip), yg = Y(clamp(t.A[Math.max(0, Math.min(t.n - 1, Math.round((t.tGrip - t.t0) / t.dt)))] / t.Amax, 0, 1));
     g.strokeStyle = '#8b5cf6'; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(xg, yg); g.lineTo(xg, yb); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#8b5cf6'; g.beginPath(); g.arc(xg, yg, 5, 0, 2 * Math.PI); g.fill();
-    g.font = '600 11px system-ui'; g.textAlign = xg > W - 90 ? 'right' : 'left'; g.fillText('Schleifpunkt', xg + (xg > W - 90 ? -8 : 8), yg - 8);
   }
   if (markT != null) {                                               // genaue Stelle des Fehlers
     const xm = X(markT); g.strokeStyle = 'rgba(234,138,40,.95)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(xm, top); g.lineTo(xm, yb + 4); g.stroke(); g.setLineDash([]);
@@ -1072,18 +1221,20 @@ function drawPlot(t, j, word, ch, marks, markT) {
     const y0 = yb + 6, hh = 22; g.textAlign = 'center'; g.textBaseline = 'middle';
     let xPrev = -Infinity;
     ch.forEach((c, i) => {
-      g.font = '600 13px system-ui'; const need = g.measureText(c.label).width + 8;
-      const a = Math.max(X(clamp(c.t0, tMin, tMax)) + 1, xPrev + 2), b = Math.max(X(clamp(c.t1, tMin, tMax)) - 1, a + need); xPrev = b;
+      g.font = '600 13px system-ui'; let label = c.label; const a = Math.max(X(clamp(c.t0, tMin, tMax)) + 1, xPrev + 2);
+      if (c.syl > 0 && a + g.measureText(label).width + 8 > Math.max(W - padR, X(clamp(c.t1, tMin, tMax)))) label = 'Rest';
+      const b = Math.max(X(clamp(c.t1, tMin, tMax)) - 1, a + g.measureText(label).width + 8); xPrev = b;
       const hit = marks && marks.has(i);
       g.fillStyle = hit ? 'rgba(234,138,40,.55)' : col('--line'); g.beginPath(); g.roundRect ? g.roundRect(a, y0, b - a, hh, 5) : g.rect(a, y0, b - a, hh); g.fill();
-      g.fillStyle = col('--ink'); if (g.measureText(c.label).width < b - a - 2) g.fillText(c.label, (a + b) / 2, y0 + hh / 2 + 1);
+      g.fillStyle = col('--ink'); g.fillText(label, (a + b) / 2, y0 + hh / 2 + 1);
     });
     g.textBaseline = 'alphabetic';
   }
   g.fillStyle = col('--muted'); g.font = '11px system-ui'; g.textAlign = 'center';
   for (let s = 0; s <= tMax + 1e-6; s += 1) { g.textAlign = s === 0 ? 'left' : 'center'; g.fillText(s + ' s', X(s), H - 6); }
+  return (s) => X(clamp(s, tMin, tMax));                               // Zeit → x-Position (für die mitlaufende Linie)
 }
-window.addEventListener('resize', () => { if (lastResult && !$('screenFb').hidden) drawPlot(lastResult.t, lastResult.j, lastResult.word, lastResult.ch, lastResult.j.pass ? new Set() : lastResult.marks, lastResult.markT); });
+window.addEventListener('resize', () => { redraw(); if (cur) renderWord(); });
 
 // ---------- Übungsprotokoll: jeder Versuch lokal im Browser (IndexedDB), nichts verlässt das Gerät ----------
 let dbP = null, lastSave = null, curLogId = null, pendingRec = null;
@@ -1120,12 +1271,14 @@ function logPrepare(res, word) {   // Versuch nur im Speicher halten; in die Dat
   pendingRec = {
     ts: Date.now(), word: word.parts.join('|'), level: j.level || (j.pass ? 'gut' : 'nochmal'),
     hint: bad[0] ? TITLES[bad[0].key] || '' : '', text: bad.map((i) => i.text).join(' | '),
-    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
+    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, onset: t.onset ? t.onset.rate : null, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
     airCheck: !!j.airCheck, strict: $('strictness').value, forTherapist: true, audio: res.audio,
   };
   curLogId = null; logMarkReset(); $('markTher').disabled = false;
 }
-function logMarkReset() { const b = $('markTher'); b.classList.remove('on'); b.textContent = '☆ Speichern'; }
+function markUI(on) { const b = $('markTher'); b.classList.toggle('on', on); b.innerHTML = on ? '<i>★</i><span>Gespeichert</span>' : '<i>☆</i><span>Speichern</span>'; }
+const logMarkReset = () => markUI(false);
+const logCount = async () => { try { $('logCount').textContent = (await logAll()).filter((r) => r.forTherapist).length; } catch (e) { /* egal */ } };
 $('markTher').addEventListener('click', async () => {
   const b = $('markTher'); b.disabled = true;
   try {
@@ -1134,29 +1287,30 @@ $('markTher').addEventListener('click', async () => {
       const { audio, ...r } = pendingRec; r.wav = wavBytes(audio, ANALYSIS_SR);
       lastSave = tx('readwrite', (s) => s.add(r)); curLogId = await lastSave;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }
-      b.classList.add('on'); b.textContent = '★ Gespeichert';
+      markUI(true);
     } else {                                                          // wieder entfernen
       await logDel(curLogId); curLogId = null; logMarkReset();
     }
   } catch (e) { console.warn(e); showBanner('Versuch konnte nicht gespeichert werden (Speicher voll oder gesperrt).'); }
-  finally { b.disabled = false; }
+  finally { b.disabled = false; logCount(); }
 });
 // Einmal beim Start: alles löschen, was nicht ausdrücklich gespeichert wurde (ältere Versionen haben jeden Versuch abgelegt)
-async function logCleanup() { try { for (const r of await logAll()) if (!r.forTherapist) await logDel(r.id); } catch (e) { console.warn(e); } }
+async function logCleanup() { try { for (const r of await logAll()) if (!r.forTherapist) await logDel(r.id); } catch (e) { console.warn(e); } logCount(); }
 
 // Liste
 const two = (n) => String(n).padStart(2, '0');
 const dStr = (ts) => { const d = new Date(ts); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const tStr = (ts) => { const d = new Date(ts); return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
-const valsShort = (r) => r.values ? `Start ${fmt(r.values.start, 2)} s · Dehnung ${fmt(r.values.slow, 2)} s · Anstieg ${Math.round(r.values.rise * 1000)} ms` + (r.values.gripLead != null ? ` · Schleifpunkt ${fmt(r.values.gripLead, 2)} s` : '') + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
+const valsShort = (r) => r.values ? `Dehnung ${fmt(r.values.slow, 2)} s` + (r.values.onset != null ? ` · Einsatz ${Math.round(r.values.onset)} dB/s` : '') + (r.values.gripLead != null ? ` · Schleifpunkt ${fmt(r.values.gripLead, 2)} s` : '') + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
 let player = null;
+function stopPlay() { if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; } $('head').hidden = true; $('playBtn').textContent = '▶ Anhören'; }
 function play(r) {
-  if (player) { player.pause(); URL.revokeObjectURL(player.src); }
+  stopPlay();
   player = new Audio(URL.createObjectURL(new Blob([r.wav], { type: 'audio/wav' }))); player.play().catch((e) => showBanner('Abspielen nicht möglich: ' + e.message));
 }
 async function renderLog() {
   const list = (await logAll()).filter((r) => r.forTherapist).reverse();
-  $('logInfo').textContent = `${list.length} Versuche gespeichert. Gespeichert wird nur, was du nach dem Sprechen mit „☆ Speichern“ sicherst. Alles bleibt nur auf diesem Gerät.`;
+  $('logInfo').textContent = `${list.length} ${list.length === 1 ? "Versuch" : "Versuche"} gespeichert, nur auf diesem Gerät.`; logCount();
   const old = list.filter((r) => !r.exportedAt && Date.now() - r.ts > SETTINGS.LOG_EXPORT_WARN_DAYS * 864e5);
   $('logWarn').hidden = !old.length; $('logWarn').textContent = old.length ? `${old.length} gespeicherte Versuche sind älter als ${SETTINGS.LOG_EXPORT_WARN_DAYS} Tage und noch nicht exportiert. Jetzt als ZIP sichern, damit sie nicht verloren gehen.` : '';
   $('zipMake').disabled = !list.length; $('zipMake').textContent = `Alle als ZIP exportieren (${list.length})`;
@@ -1177,7 +1331,7 @@ async function renderLog() {
   if (list.length > 300) { const m = document.createElement('div'); m.className = 'small'; m.textContent = `… und ${list.length - 300} ältere`; box.append(m); }
 }
 $('openLog').addEventListener('click', () => { show('screenLog'); $('zipOut').hidden = true; renderLog(); });
-$('logBack').addEventListener('click', () => show('screenSet'));
+$('logBack').addEventListener('click', () => { show(practice); redraw(); });
 
 // ZIP (ohne Kompression, Audio lässt sich ohnehin kaum packen) mit CRC32
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1209,14 +1363,14 @@ async function markExported() { const now = Date.now(); for (const id of zipIds)
 $('zipMake').addEventListener('click', async () => {
   const marked = (await logAll()).filter((r) => r.forTherapist); if (!marked.length) return; zipIds = marked.map((r) => r.id);
   const rows = [['Nr', 'Datei', 'Datum', 'Uhrzeit', 'Wort', 'Ergebnis', 'Hinweis', 'Alle Hinweise', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Luft-Check', 'Einatmen (s)', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Luft-Check', 'Einatmen (s)', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Einsatz (dB/s)', 'Strenge']];
   const files = [];
   marked.forEach((r, k) => {
     const d = new Date(r.ts), name = `${String(k + 1).padStart(3, '0')}_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}_${fileSafe(r.word.replace(/\|/g, ''))}.wav`;
     files.push({ name: 'aufnahmen/' + name, data: new Uint8Array(r.wav), date: d });
     const v = r.values || {};
     rows.push([k + 1, name, dStr(r.ts), tStr(r.ts), r.word.replace(/\|/g, ''), LEVEL_TEXT[r.level].replace(' ✓', ''), r.hint, r.text, num(v.start, 2), num(v.slow, 2), v.rise == null ? '' : Math.round(v.rise * 1000),
-      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.inhale, 2), num(v.gripLead, 2), num(v.gripDb, 1), num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), r.strict || '']);
+      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.inhale, 2), num(v.gripLead, 2), num(v.gripDb, 1), num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), num(v.onset, 0), r.strict || '']);
   });
   const csv = '﻿' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();
   files.push({ name: 'versuche.csv', data: new TextEncoder().encode(csv), date: now });
@@ -1233,7 +1387,7 @@ $('zipLink').addEventListener('click', () => { setTimeout(markExported, 500); })
 
 // ---------- Testmodus: Aufnahmen (z. B. vom Logopäden) mit Fehlerart markieren und prüfen, ob die Seite sie richtig erkennt ----------
 // Fehlerart → welche Meldung(en) als „erkannt“ zählen (korrekt = „Gut“, sonstiges = irgendein Fehler)
-const TEST_TYPES = [['korrekt', 'korrekt', null], ['luft', 'Luft vor dem Laut', ['airstart']], ['hart', 'harter Einsatz', ['hard']], ['kurz', 'zu kurz', ['fast', 'short']],
+const TEST_TYPES = [['korrekt', 'korrekt', null], ['luft', 'Luft vor dem Laut', ['airstart']], ['hart', 'harter Einsatz', ['hard', 'onset']], ['kurz', 'zu kurz', ['fast', 'short']],
   ['ganz', 'ganzes Wort gedehnt', ['whole', 'rest']], ['einatmen', 'Einatmen hörbar', ['inhale']], ['sonst', 'sonstiges', null]];
 const TT = Object.fromEntries(TEST_TYPES.map(([k, n, e]) => [k, { name: n, expect: e }]));
 let testItems = [], testCsvUrl = null;
@@ -1243,7 +1397,7 @@ function decodeToMono(arrayBuffer) {
     const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new Ctx(1, 1, ANALYSIS_SR);
     const done = (buf) => { const out = new Float32Array(buf.length);
       for (let c = 0; c < buf.numberOfChannels; c++) { const ch = buf.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += ch[i] / buf.numberOfChannels; }
-      resolve(out); };
+      resolve(highpass(out, ANALYSIS_SR, SETTINGS.REC_HIGHPASS_HZ)); };   // gleicher Filter wie am Mikrofon
     const p = ctx.decodeAudioData(arrayBuffer, done, reject); if (p && p.catch) p.catch(reject);
   });
 }
@@ -1311,6 +1465,7 @@ function suggestLimits(items) {
   const d = []; for (const lo of rng(0.5, 1.6, 0.1)) for (const hi of rng(2.0, 6.0, 0.25)) d.push({ set: { SLOW_MIN: lo, SLOW_MAX: hi }, dist: Math.abs(lo - base.SLOW_MIN) + Math.abs(hi - base.SLOW_MAX) / 4, txt: `${fmt(lo)}–${fmt(hi, 2)} s` });
   out.push(['Dehnungsbereich (SLOW_MIN–SLOW_MAX)', `${fmt(base.SLOW_MIN)}–${fmt(base.SLOW_MAX, 2)} s`, search(d)]);
   out.push(['START_HARD_DB', `${fmt(base.START_HARD_DB)} dB`, search(rng(1, 12, 0.5).map((v) => ({ set: { START_HARD_DB: v }, dist: Math.abs(v - base.START_HARD_DB), txt: `${fmt(v)} dB` })))]);
+  out.push(['ONSET_FULL_DB', base.ONSET_FULL_DB == null ? 'aus' : `${fmt(base.ONSET_FULL_DB)} dB`, search(rng(-6, 1, 0.5).map((v) => ({ set: { ONSET_FULL_DB: v }, dist: Math.abs(v - (base.ONSET_FULL_DB || 0)), txt: `${fmt(v)} dB` })))]);
   out.push(['AIR_MIN_SEC', `${fmt(base.AIR_MIN_SEC, 2)} s`, search(rng(0.1, 0.8, 0.05).map((v) => ({ set: { AIR_MIN_SEC: v }, dist: Math.abs(v - base.AIR_MIN_SEC), txt: `${fmt(v, 2)} s` })))]);
   return { cur, rows: out };
 }
@@ -1345,10 +1500,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 $('testCsv').addEventListener('click', () => {
   const done = testItems.filter((it) => it.res); if (!done.length) { $('testSummary').textContent = 'Erst „Auswerten“ tippen.'; return; }
   const rows = [['Nr', 'Name', 'Datum', 'Wort', 'Fehlerart (Soll)', 'Seite: Ergebnis', 'Erkannt', 'Gemeldete Fehler', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Einsatz (dB/s)', 'Strenge']];
   done.forEach((it, k) => { const t = it.res.t, j = it.res.j, p = (t.valid && t.profile) || {};
     rows.push([k + 1, it.name, dStr(it.ts), it.word.replace(/\|/g, ''), it.label ? TT[it.label].name : '', LEVEL_TEXT[j.level].replace(' ✓', ''), it.label ? (testRecognized(it) ? 'ja' : 'nein') : '',
-      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(t.gripLead, 2), num(t.gripDb, 1), num(p.startRel, 1), num(p.slope, 1), $('strictness').value]); });
+      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(t.gripLead, 2), num(t.gripDb, 1), num(p.startRel, 1), num(p.slope, 1), num(t.onset && t.onset.rate, 0), $('strictness').value]); });
   if (lastSuggest) { rows.push([]); rows.push(['Grenzwert-Vorschlag', 'jetzt', 'Vorschlag', 'korrekte gut', 'fehlerhafte nicht gut']);
     lastSuggest.rows.forEach(([nm, now, b]) => rows.push([nm, now, b.c.txt, `${b.s.cOk}/${b.s.cN}`, `${b.s.fOk}/${b.s.fN}`])); }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();
@@ -1359,7 +1514,7 @@ $('testClear').addEventListener('click', async () => { if (!testItems.length || 
 
 // ---------- Einstellungen ----------
 $('gear').addEventListener('click', () => { $('wordsText').value = store.get('dehn_words', WORDS_DEFAULT); show('screenSet'); });
-$('back').addEventListener('click', () => show('screenMain'));
+$('back').addEventListener('click', () => { show(practice); redraw(); });
 $('saveWords').addEventListener('click', () => { saveWordsText($('wordsText').value); loadWords(); deck = []; nextWord(); });
 $('resetWords').addEventListener('click', () => { store.del('dehn_words'); $('wordsText').value = WORDS_DEFAULT; loadWords(); deck = []; });
 $('shuffle').addEventListener('change', () => { deck = []; });

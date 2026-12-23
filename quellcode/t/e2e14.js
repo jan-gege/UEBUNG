@@ -17,12 +17,12 @@ const waitFb=async(p)=>{ for(let i=0;i<120;i++){ await p.waitForTimeout(250); if
   console.log('Wörter geladen:', await p.evaluate(()=>words().length||window.__app.words().length).catch(async()=>await p.evaluate(()=>window.__app.words().length)), '| alte Liste entfernt:', await p.evaluate(()=>localStorage.getItem('dehn_words')===null));
   // Live-Graph
   await p.evaluate(w=>{ cur=parseWords(w)[0]; renderWord(); },word);
-  await p.click('#liveBtn'); console.log('Live-Knopf:', await p.locator('#liveBtn').innerText(), '|', await p.locator('#status').innerText());
+  await p.click('#liveBtn'); console.log('Live-Knopf:', await p.locator('#liveBtn').getAttribute('class'), '|', await p.locator('#status').innerText());
   await p.screenshot({path:SC+'/bar_live.png'});
   await p.click('#rec');
   let shot=false; for(let i=0;i<120;i++){ await p.waitForTimeout(100);
     const n=await p.evaluate(()=>{ const c=document.getElementById('live'); return c.hidden?-1:1; });
-    const ph=await p.locator('#rec').innerText();
+    const ph=await p.locator('#status').innerText();
     if(!shot && ph.startsWith('Ich höre')){ await p.waitForTimeout(1200); await p.screenshot({path:SC+'/live_rec.png'}); shot=true; console.log('Live-Canvas sichtbar während Aufnahme:', n===1); break; } }
   await waitFb(p); await p.waitForTimeout(400);
   console.log(`[${word}] ${await p.locator('#verdict').innerText()} | ${await p.locator('#fbText').innerText()}`);
@@ -33,7 +33,7 @@ const waitFb=async(p)=>{ for(let i=0;i<120;i++){ await p.waitForTimeout(250); if
   await p.click('#markTher'); await p.waitForTimeout(400);
   console.log('Nach erneutem Tippen:', await p.evaluate(async()=>(await logAll()).length), '(erwartet 1)', '| Knopf:', await p.locator('#markTher').innerText());
   await p.click('#markTher'); await p.waitForTimeout(400);
-  await p.evaluate(()=>show('screenSet')); await p.click('#openLog'); await p.waitForTimeout(300);
+  await p.evaluate(()=>show('screenMain')); await p.click('#openLog'); await p.waitForTimeout(300);
   console.log('Protokoll:', await p.locator('#logInfo').innerText(), '| Einträge:', await p.locator('.logitem').count(), '|', await p.locator('#zipMake').innerText());
   await p.screenshot({path:SC+'/log_new.png', fullPage:true});
   console.log(logs.join('\n')||'(keine Fehler)'); await b.close();

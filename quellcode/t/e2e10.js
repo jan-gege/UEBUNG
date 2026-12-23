@@ -7,9 +7,9 @@ const waitFb=async(p)=>{ for(let i=0;i<120;i++){ await p.waitForTimeout(250); if
   await p.goto('file://'+require('path').resolve(__dirname,'../../index.html')+''); await p.waitForTimeout(300);
   await p.evaluate(w=>{ cur=parseWords(w)[0]; renderWord(); },word);
   await p.click('#rec'); await waitFb(p); await p.waitForTimeout(400);
-  console.log(`[${word}] ${await p.locator('#verdict').innerText()} | ${await p.locator('#fbText').innerText()} | Werte: ${await p.locator('#vals').innerText()}`);
+  console.log(`[${word}] ${await p.locator('#verdict').innerText()} | ${await p.locator('#fbText').innerText()} | Werte: ${await p.locator('#vals').textContent()}`);
   console.log('   Scrollen nötig:', await p.evaluate(()=>document.documentElement.scrollHeight>window.innerHeight)?'JA':'nein');
   if(shot) await p.screenshot({path:SC+'/'+shot+'.png'});
-  await p.click('#again'); await waitFb(p); console.log('   Nochmal (automatisch):',await p.locator('#verdict').innerText());
+  await p.click('#rec'); await waitFb(p); console.log('   Nochmal (automatisch):',await p.locator('#verdict').innerText());
   console.log(logs.join('\n')||'   (keine Fehler)'); await b.close();
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

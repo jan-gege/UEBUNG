@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12161d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dehnübung">
@@ -14,7 +15,7 @@
 <title>Dehnübung</title>
 <style>
   :root {
-    --bg: #f4f6fa; --card: #ffffff; --ink: #1b2331; --muted: #667389; --line: #dde2ea;
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1b2331; --muted: #667389; --line: #dde2ea;
     --accent: #2563eb; --accent-ink: #fff; --ok: #1b8a4b; --okbg: #e3f5ea; --bad: #c2410c; --badbg: #fdeee3; --rec: #dc2626;
     --target: #1b8a4b; --targetfill: rgba(27,138,75,.22); --fast: #a16207; --fastbg: #fdf3d6;
   }
@@ -26,39 +27,54 @@
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   main { max-width: 520px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: 12px 16px 16px; }
-  .bar { display: flex; justify-content: space-between; align-items: center; }
-  .chip { font: inherit; font-size: .9rem; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
-  .chip.on { color: var(--accent); border-color: var(--accent); }
+  /* Kopfzeile */
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 0 -6px; }
+  .bar > div { display: flex; gap: 2px; }
+  .chip { font: inherit; font-size: .88rem; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+  .chip.on { color: var(--accent); font-weight: 700; }
   section { flex: 1; display: flex; flex-direction: column; }
+  /* Wort */
   .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; }
-  .word { font-size: clamp(3rem, 18vw, 5rem); font-weight: 800; line-height: 1.1; word-break: break-word; }
+  .word { font-size: 4.5rem; font-weight: 800; line-height: 1.1; max-width: 100%; }
   .word .first { color: var(--accent); } .word .sep { color: var(--muted); font-weight: 400; padding: 0 .06em; }
   .hint { color: var(--muted); min-height: 1.4em; font-size: .95rem; }
-  .bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 8px; }
-  .status { min-height: 1.3em; color: var(--muted); font-size: .95rem; text-align: center; }
-  .meter { width: 100%; max-width: 360px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
-  .meter > div { height: 100%; width: 0; background: var(--ok); transition: width .06s linear; }
-  #rec { width: 100%; max-width: 360px; font: inherit; font-size: 1.2rem; font-weight: 700; padding: 20px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; touch-action: manipulation; }
-  #rec.listen { background: var(--ok); color: #fff; } #rec.speak { background: var(--rec); color: #fff; } #rec:disabled { opacity: .6; }
-  .fbword { text-align: center; color: var(--muted); font-size: 1rem; margin-top: 6px; }
-  .verdict { font-size: 1.4rem; font-weight: 800; padding: 10px 14px; border-radius: 12px; margin: 8px 0 6px; text-align: center; }
-  .verdict.ok { background: var(--okbg); color: var(--ok); } .verdict.bad { background: var(--badbg); color: var(--bad); } .verdict.fast { background: var(--fastbg); color: var(--fast); }
-  .vals { text-align: center; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; margin: -2px 0 8px; }
+  /* Fußleiste: auf Übungs- und Ergebnisseite dieselbe, die Knöpfe springen nie */
+  .dock { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0 6px; user-select: none; -webkit-user-select: none; }
+  .status { min-height: 1.5em; color: var(--muted); font-size: .95rem; text-align: center; margin-bottom: 14px; } .status:empty { display: none; }
+  .status.listen { color: var(--ok); font-weight: 700; font-size: 1.15rem; } .status.speak { color: var(--rec); font-weight: 700; font-size: 1.15rem; }
+  .keys { display: grid; grid-template-columns: 1fr 96px 1fr; align-items: start; text-align: center; }
+  .keys button { font: inherit; font-size: .85rem; border: 0; background: none; color: var(--ink); cursor: pointer; padding: 0; touch-action: manipulation; }
+  .keys button:disabled { opacity: .45; }
+  .side i { display: flex; height: 76px; align-items: center; justify-content: center; font-style: normal; font-size: 1.9rem; line-height: 1; }
+  .side.on { color: #b7791f; font-weight: 700; } .side.off { visibility: hidden; }
+  #rec i { display: flex; width: 76px; height: 76px; margin: 0 auto; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(var(--lvl, 0) * 16px) var(--ring, transparent); transition: box-shadow .06s linear; }
+  #rec span, .side span { display: block; margin-top: 8px; }
+  #rec svg { width: 32px; height: 32px; fill: #fff; } #rec .stop { display: none; }
+  #rec.listen i { background: var(--ok); --ring: var(--okbg); } #rec.speak i { background: var(--rec); --ring: rgba(220,38,38,.25); }
+  #rec.speak .mic { display: none; } #rec.speak .stop { display: block; }
+  /* Pegel im Testmodus */
+  .meter { width: 100%; max-width: 360px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; } .meter > div { height: 100%; width: 0; background: var(--ok); }
+  /* Ergebnis */
+  .fbword { text-align: center; color: var(--muted); font-size: 1rem; margin-top: 4px; }
+  .verdict { font-size: 2rem; font-weight: 800; line-height: 1.2; text-align: center; } .verdict.ok { color: var(--ok); } .verdict.fast { color: var(--fast); } .verdict.bad { color: var(--bad); }
+  .fbtext { text-align: center; font-size: 1.02rem; margin: 2px auto 0; max-width: 440px; min-height: 2.9em; }
+  .fbnote { text-align: center; font-size: .9rem; color: var(--muted); }
+  .crit { display: flex; justify-content: center; margin: 8px 0 4px; }
+  .crit button { flex: 1; max-width: 84px; font: inherit; font-size: .76rem; color: var(--muted); border: 0; background: none; padding: 4px 0; cursor: pointer; }
+  .crit b { display: block; font-size: 1.15rem; line-height: 1.25; } .crit .ok b { color: var(--ok); } .crit .warn b { color: var(--fast); } .crit .bad b { color: var(--bad); }
+  .crit .warn, .crit .bad { color: var(--ink); } .crit .sel { text-decoration: underline; text-underline-offset: 3px; }
+  .plotwrap { position: relative; } #head { position: absolute; top: 14px; width: 2px; height: 174px; background: var(--ink); left: 0; pointer-events: none; }
+  canvas#plot, canvas#live { width: 100%; height: 240px; display: block; }   /* Live-Graph und Ergebnis-Graph gleich groß */
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .82rem; color: var(--muted); }
+  .legend .chip { padding: 0 8px 0 0; color: var(--accent); font-weight: 700; margin-right: auto; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 5px; }
+  .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
+  .legend i.t { height: 10px; border: 0; background: var(--targetfill); outline: 2px solid var(--target); outline-offset: -2px; border-radius: 3px; vertical-align: -1px; }
+  details { font-size: .88rem; color: var(--muted); } summary { cursor: pointer; padding: 6px 0; }
+  /* Einstellungen, Liste, Testmodus */
   .titem { border-top: 1px solid var(--line); padding: 10px 0; } .titem .nm { font-size: .85rem; color: var(--muted); word-break: break-all; }
   .titem input[type=text] { padding: 8px; margin: 6px 0; } .titem .res { font-size: .9rem; margin-top: 4px; }
-  .seg2 { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .seg2 button { font: inherit; font-size: .9rem; padding: 7px 12px; border: 0; background: var(--card); color: var(--muted); cursor: pointer; }
-  .seg2 button.on.k { background: var(--okbg); color: var(--ok); font-weight: 700; } .seg2 button.on.f { background: var(--badbg); color: var(--bad); font-weight: 700; }
   .summary { font-weight: 700; margin: 10px 0; }
-  .fbtext { min-height: 1.4em; text-align: center; font-size: .98rem; margin: 0 2px 6px; }
-  canvas#plot { width: 100%; height: 240px; display: block; }
-  canvas#live { width: 100%; height: 240px; display: block; margin-bottom: 8px; }   /* gleiche Höhe wie der Ergebnis-Graph */
-  .bar .left .chip { padding: 6px 11px; }
-  .legend { display: flex; justify-content: center; gap: 16px; font-size: .85rem; color: var(--muted); margin: 4px 0 10px; }
-  .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); vertical-align: 3px; margin-right: 6px; }
-  .legend i.g { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #8b5cf6; vertical-align: -1px; }
-  .legend { flex-wrap: wrap; row-gap: 4px; }
-  .legend i.w { height: 10px; border: 0; background: rgba(234,138,40,.55); border-radius: 3px; vertical-align: -1px; }
-  .legend i.t { height: 10px; border: 0; background: var(--targetfill); outline: 2px solid var(--target); outline-offset: -2px; border-radius: 3px; vertical-align: -1px; }
   .row { display: flex; gap: 10px; } .row button { flex: 1; }
   button.btn { font: inherit; font-weight: 600; padding: 15px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -66,15 +82,11 @@
   .set label { display: block; margin: 14px 0 6px; font-weight: 600; } .set .small { font-size: .85rem; color: var(--muted); }
   select, textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   textarea { min-height: 240px; font: 15px/1.4 ui-monospace, Menlo, monospace; }
-  .bar .left { display: flex; gap: 8px; }
-  .fbmark { display: flex; justify-content: center; margin: 0 0 10px; }
-  .logtop { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
   .logitem { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: center; }
   .logitem .info { flex: 1; min-width: 0; } .logitem .l1 { font-weight: 700; } .logitem .l2 { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .logitem .lv { font-size: .8rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
   .lv.gut { background: var(--okbg); color: var(--ok); } .lv.fast { background: var(--fastbg); color: var(--fast); } .lv.nochmal { background: var(--badbg); color: var(--bad); }
   .ib { font: inherit; font-size: 1rem; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; flex: none; }
-  .ib.on { color: #b7791f; border-color: #e0b24a; }
   a.btn { display: block; text-align: center; text-decoration: none; font-weight: 600; padding: 15px 14px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
   input[type=text] { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .titem select { margin-top: 2px; }
@@ -86,30 +98,36 @@
 </head>
 <body>
 <main>
-  <div class="bar" id="bar"><div class="left"><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn" title="Prüft, ob vor der Stimme Luft entweicht">Luft-Check</button><button class="chip" id="liveBtn" title="Zeigt den Verlauf schon beim Sprechen">Live</button></div><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div>
+  <div class="bar" id="bar"><div><button class="chip" id="sylBtn">Silben</button><button class="chip" id="airBtn">Luft-Check</button><button class="chip" id="liveBtn">Live</button></div><div><button class="chip" id="openLog" aria-label="Gespeicherte Versuche">★ <span id="logCount">0</span></button><button class="chip" id="gear" aria-label="Einstellungen">⚙</button></div></div>
   <div id="banner" class="banner" hidden></div>
   <div id="a2hs" class="tip" hidden><div><b>Tipp:</b> In Safari unten auf <b>Teilen</b> → <b>„Zum Home-Bildschirm“</b>. Als App löscht Safari deine gespeicherten Versuche nicht nach 7 Tagen ohne Nutzung. Die App hat einen eigenen Speicher: gespeicherte Versuche vorher hier exportieren.</div><button class="ib" id="a2hsClose" aria-label="Schließen">✕</button></div>
 
   <section id="screenMain">
     <div class="center"><div class="word" id="word">…</div><div class="hint" id="hint"></div></div>
-    <div class="bottom">
-      <canvas id="live" hidden></canvas>
-      <div class="status" id="status"></div>
-      <div class="meter" id="meterWrap" hidden><div id="meter"></div></div>
-      <button id="rec">● Sprechen</button>
-    </div>
+    <canvas id="live" hidden></canvas>
   </section>
 
   <section id="screenFb" hidden>
     <div class="fbword" id="fbWord"></div>
     <div class="verdict" id="verdict"></div>
     <div class="fbtext" id="fbText"></div>
-    <canvas id="plot"></canvas>
-    <div class="vals" id="vals"></div>
-    <div class="legend"><span><i></i>Dein Verlauf</span><span id="legTarget"><i class="t"></i>So wäre es sehr gut</span><span><i class="g"></i>Schleifpunkt</span><span id="legWhere" hidden><i class="w"></i>hier</span></div>
-    <div class="fbmark"><button class="chip" id="markTher" disabled>☆ Speichern</button></div>
-    <div class="row"><button class="btn" id="again">Nochmal versuchen</button><button class="btn" id="next">Überspringen ▸</button></div>
+    <div class="fbnote" id="fbNote"></div>
+    <div class="crit" id="crit"></div>
+    <div id="fbGraph">
+      <div class="plotwrap"><canvas id="plot"></canvas><div id="head" hidden></div></div>
+      <div class="legend"><button class="chip" id="playBtn">▶ Anhören</button><span><i></i>Du</span><span id="legTarget"><i class="t"></i>Ziel</span><span id="legGrip"><i class="g"></i>Schleifpunkt</span></div>
+      <details id="more"><summary>Messwerte</summary><div id="vals"></div></details>
+    </div>
   </section>
+
+  <div class="dock" id="dock">
+    <div class="status" id="status"></div>
+    <div class="keys">
+      <button class="side off" id="markTher"><i>☆</i><span>Speichern</span></button>
+      <button id="rec"><i><svg class="mic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6.5-3.5a1 1 0 0 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 0 0-2 0 6.5 6.5 0 0 0 5.5 6.42V21a1 1 0 0 0 2 0v-3.08a6.5 6.5 0 0 0 5.500-6.420Z"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.500"/></svg></i><span id="recCap">Sprechen</span></button>
+      <button class="side" id="next"><i>›</i><span>Nächstes Wort</span></button>
+    </div>
+  </div>
 
   <section id="screenSet" class="set" hidden>
     <div class="row"><button class="btn" id="back">‹ Zurück</button></div>
@@ -119,16 +137,15 @@
     <textarea id="wordsText" spellcheck="false"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn" id="resetWords">Zurücksetzen</button><button class="btn primary" id="saveWords">Speichern</button></div>
     <label class="small"><input type="checkbox" id="shuffle" checked> zufällige Reihenfolge</label>
-    <div class="row" style="margin-top:16px"><button class="btn" id="openLog">Übungsprotokoll</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="openTest">Testmodus: Aufnahmen prüfen</button></div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="openTest">Testmodus: Aufnahmen prüfen</button></div>
   </section>
 
   <section id="screenLog" class="set" hidden>
     <div class="row"><button class="btn" id="logBack">‹ Zurück</button></div>
-    <h2 style="margin:14px 0 4px">Übungsprotokoll</h2>
+    <h2 style="margin:14px 0 4px">Gespeicherte Versuche</h2>
     <div class="small" id="logInfo"></div>
     <div id="logWarn" class="banner" hidden></div>
-    <div class="row"><button class="btn primary" id="zipMake">Alle als ZIP exportieren</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="zipMake">Alle als ZIP exportieren</button></div>
     <div id="zipOut" hidden style="margin-top:10px"><div class="row"><a class="btn" id="zipLink">ZIP speichern</a><button class="btn" id="zipShare" hidden>Teilen …</button></div><div class="small" id="zipInfo" style="margin-top:6px"></div></div>
     <div id="logList" style="margin-top:10px"></div>
   </section>
@@ -160,36 +177,51 @@
    ========================================================================== */
 const WORDS_DEFAULT = [
   '# Silben aus der CD (zwei Mitlaute am Anfang)',
-  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo',
-  'Schlie', 'Gra', 'Troll', 'Zwei',
+  'Fra', 'Pro', 'Krie', 'Bla', 'Glei', 'Tra', 'Frei', 'Bru', 'Dra', 'Flo', 'Schlie', 'Gra',
+  'Troll', 'Zwei',
   '# Wörter aus der CD „Antwort mit einem Wort“ (erste Silbe dehnen)',
-  'Ber|lin', 'Milch', 'Rei|fen', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch',
-  'Sat|tel', 'Brü|der', 'Schei|ne',
+  'Ber|lin', 'Milch', 'Rei|fen', 'Zy|lin|der', 'Schnar|chen', 'Zwer|ge', 'Ei|er', 'Ster|ne', 'Sie|ben', 'Fran|zö|sisch', 'Sat|tel', 'Brü|der',
+  'Schei|ne',
   '# Anfang mit Vokal (weich einsetzen, keine Luft davor)',
-  'A|bend|es|sen', 'A|me|ri|ka', 'Ar|beits|platz', 'Au|to|bahn', 'Au|gust', 'Är|ger|nis', 'E|le|fant', 'E|ner|gie', 'Eich|hörn|chen', 'Ein|kaufs|wa|gen',
-  'Eu|ro|pa', 'I|ta|li|en', 'In|for|ma|ti|on', 'Im|biss|bu|de', 'O|li|ven|öl', 'Or|ches|ter', 'Ost|see|in|sel', 'Ö|ko|no|mie', 'Ü|ber|ra|schung', 'Ü|bungs|heft',
-  'Un|ter|neh|men', 'Um|welt|schutz', 'Ur|laubs|rei|se',
+  'A|bend|es|sen', 'A|me|ri|ka', 'Ar|beits|platz', 'Au|to|bahn', 'Au|gust', 'Är|ger|nis', 'E|le|fant', 'E|ner|gie', 'Eich|hörn|chen', 'Ein|kaufs|wa|gen', 'Eu|ro|pa', 'I|ta|li|en',
+  'In|for|ma|ti|on', 'Im|biss|bu|de', 'O|li|ven|öl', 'Or|ches|ter', 'Ost|see|in|sel', 'Ö|ko|no|mie', 'Ü|ber|ra|schung', 'Ü|bungs|heft', 'Un|ter|neh|men', 'Um|welt|schutz', 'Ur|laubs|rei|se', 'A|ben|teu|er',
+  'Am|pel', 'An|ker', 'Ap|fel|ku|chen', 'Aus|flug', 'Au|gen|blick', 'Äp|fel', 'Erd|bee|re', 'E|sel', 'En|te', 'Eis|be|cher', 'Eu|le', 'I|gel',
+  'In|sel', 'I|dee', 'O|pa', 'O|ran|ge', 'Obst|sa|lat', 'Öl|bild', 'Ü|ber|set|zung', 'Uhr|zeit', 'Un|fall', 'U|hu',
   '# Anfang mit m, n, l, r, w, j, s (stimmhaft)',
-  'Ma|ra|thon', 'Me|di|zin', 'Mo|tor|rad', 'Mu|se|um', 'Mit|tags|pau|se', 'Na|tur|schutz', 'Nach|bar|schaft', 'No|vem|ber', 'Neu|jahrs|tag', 'Nürn|berg',
-  'La|bor', 'Le|bens|mit|tel', 'Li|mo|na|de', 'Lö|wen|zahn', 'Lu|xem|burg', 'Re|gen|bo|gen', 'Rei|se|pass', 'Ro|bo|ter', 'Ru|der|boot', 'Renn|rad|tour',
-  'Wan|der|weg', 'Wech|sel|geld', 'Weih|nach|ten', 'Wis|sen|schaft', 'Was|ser|fall', 'Ja|nu|ar', 'Jo|ghurt', 'Ju|gend|her|ber|ge', 'Sa|la|mi', 'Sei|fen|bla|se',
-  'Son|nen|un|ter|gang', 'Si|cher|heit',
+  'Ma|ra|thon', 'Me|di|zin', 'Mo|tor|rad', 'Mu|se|um', 'Mit|tags|pau|se', 'Na|tur|schutz', 'Nach|bar|schaft', 'No|vem|ber', 'Neu|jahrs|tag', 'Nürn|berg', 'La|bor', 'Le|bens|mit|tel',
+  'Li|mo|na|de', 'Lö|wen|zahn', 'Lu|xem|burg', 'Re|gen|bo|gen', 'Rei|se|pass', 'Ro|bo|ter', 'Ru|der|boot', 'Renn|rad|tour', 'Wan|der|weg', 'Wech|sel|geld', 'Weih|nach|ten', 'Wis|sen|schaft',
+  'Was|ser|fall', 'Ja|nu|ar', 'Jo|ghurt', 'Ju|gend|her|ber|ge', 'Sa|la|mi', 'Sei|fen|bla|se', 'Son|nen|un|ter|gang', 'Si|cher|heit', 'Ma|ler', 'Man|del', 'Me|lo|ne', 'Mi|nu|te',
+  'Mond|schein', 'Mut|ter|spra|che', 'Na|se', 'Na|del', 'Ne|bel', 'Nu|del|sa|lat', 'Löf|fel', 'Lam|pe', 'Lei|ter', 'Lo|ko|mo|ti|ve', 'Luft|bal|lon', 'Ra|ke|te',
+  'Rad|weg', 'Re|zept', 'Ro|sen|gar|ten', 'Rück|spie|gel', 'Wol|ke', 'Wa|gen', 'Win|ter|ja|cke', 'Wör|ter|buch', 'Wür|fel', 'Ja|cke', 'Jah|res|zeit', 'Ju|bel',
+  'Jä|ger', 'Se|gel|boot', 'So|fa', 'Sup|pe', 'Sü|ßig|keit', 'Va|se', 'Vul|kan', 'Va|nil|le|eis', 'Vi|o|li|ne', 'Vi|deo',
   '# Anfang mit b, d, g',
-  'Bal|kon', 'Bä|cke|rei', 'Bi|bli|o|thek', 'Blu|men|strauß', 'Brief|kas|ten', 'Bü|ro|stuhl', 'Bar|ce|lo|na', 'Dach|bo|den', 'Di|no|sau|ri|er', 'Don|ner|wet|ter',
-  'Dra|chen|flie|ger', 'Dusch|vor|hang', 'Gar|di|ne', 'Ge|mü|se|sup|pe', 'Ge|schich|te', 'Gi|tar|re', 'Glück|wunsch', 'Gold|fisch', 'Gum|mi|bär|chen', 'Groß|el|tern',
+  'Bal|kon', 'Bä|cke|rei', 'Bi|bli|o|thek', 'Blu|men|strauß', 'Brief|kas|ten', 'Bü|ro|stuhl', 'Bar|ce|lo|na', 'Dach|bo|den', 'Di|no|sau|ri|er', 'Don|ner|wet|ter', 'Dra|chen|flie|ger', 'Dusch|vor|hang',
+  'Gar|di|ne', 'Ge|mü|se|sup|pe', 'Ge|schich|te', 'Gi|tar|re', 'Glück|wunsch', 'Gold|fisch', 'Gum|mi|bär|chen', 'Groß|el|tern', 'Ba|na|ne', 'Baum|haus', 'Be|such', 'Bü|cher|re|gal',
+  'Ba|de|ho|se', 'Brat|pfan|ne', 'Bril|le', 'Da|tum', 'De|zem|ber', 'Diens|tag', 'Dol|met|scher', 'Durch|sa|ge', 'Ga|bel', 'Ga|ra|ge', 'Ge|burts|tag', 'Gür|tel',
+  'Grill|a|bend', 'Grund|schu|le',
   '# Anfang mit p, t, k',
-  'Pa|pa|gei', 'Pa|ra|dies', 'Pin|gu|in', 'Po|li|zei', 'Pul|lo|ver', 'Pfann|ku|chen', 'Pflau|men|ku|chen', 'Ta|schen|lam|pe', 'Ten|nis|ball', 'The|a|ter',
-  'Tor|wart', 'Trep|pen|haus', 'Tram|po|lin', 'Kän|gu|ru', 'Ka|me|ra', 'Kin|der|gar|ten', 'Ko|ral|le', 'Kro|ko|dil', 'Kühl|schrank', 'Kas|ta|nie',
-  'Klei|der|schrank', 'Kno|blauch', 'Kreuz|wort|rät|sel',
-  '# Anfang mit f, sch, s, h, z',
-  'Feu|er|wehr', 'Flug|ha|fen', 'Fuß|ball|spiel', 'Frei|bad', 'Früh|stück', 'Fahr|rad|helm', 'Schau|kel', 'Schne|cke', 'Schorn|stein', 'Schwimm|bad',
-  'Schreib|tisch', 'Schlaf|an|zug', 'Schmet|ter|ling', 'Spa|zier|gang', 'Sport|platz', 'Stra|ßen|bahn', 'Stun|den|plan', 'Strand|korb', 'Spring|brun|nen', 'Ha|fen|stadt',
-  'Hub|schrau|ber', 'Him|beer|eis', 'Ho|tel|zim|mer', 'Hand|tuch', 'Zahn|bürs|te', 'Zi|tro|ne', 'Zir|kus|zelt', 'Zwie|bel|ku|chen', 'Qual|le', 'Quark|bröt|chen',
+  'Pa|pa|gei', 'Pa|ra|dies', 'Pin|gu|in', 'Po|li|zei', 'Pul|lo|ver', 'Pfann|ku|chen', 'Pflau|men|ku|chen', 'Ta|schen|lam|pe', 'Ten|nis|ball', 'The|a|ter', 'Tor|wart', 'Trep|pen|haus',
+  'Tram|po|lin', 'Kän|gu|ru', 'Ka|me|ra', 'Kin|der|gar|ten', 'Ko|ral|le', 'Kro|ko|dil', 'Kühl|schrank', 'Kas|ta|nie', 'Klei|der|schrank', 'Kno|blauch', 'Kreuz|wort|rät|sel', 'Pa|ket',
+  'Pa|pri|ka', 'Pro|gramm', 'Post|bo|te', 'Prü|fung', 'Te|le|fon', 'Ti|ger', 'To|ma|ten|sup|pe', 'Tisch|ten|nis', 'Trau|ben|saft', 'Tür|klin|ke', 'Ka|len|der', 'Kof|fer',
+  'Ki|no|kar|te', 'Ku|gel|schrei|ber', 'Kü|chen|schrank', 'Kar|tof|fel|sa|lat', 'Kli|ma|an|la|ge', 'Klin|gel',
+  '# Anfang mit f, v, sch, st, sp, h, z, q',
+  'Feu|er|wehr', 'Flug|ha|fen', 'Fuß|ball|spiel', 'Frei|bad', 'Früh|stück', 'Fahr|rad|helm', 'Schau|kel', 'Schne|cke', 'Schorn|stein', 'Schwimm|bad', 'Schreib|tisch', 'Schlaf|an|zug',
+  'Schmet|ter|ling', 'Spa|zier|gang', 'Sport|platz', 'Stra|ßen|bahn', 'Stun|den|plan', 'Strand|korb', 'Spring|brun|nen', 'Ha|fen|stadt', 'Hub|schrau|ber', 'Him|beer|eis', 'Ho|tel|zim|mer', 'Hand|tuch',
+  'Zahn|bürs|te', 'Zi|tro|ne', 'Zir|kus|zelt', 'Zwie|bel|ku|chen', 'Qual|le', 'Quark|bröt|chen', 'Fa|mi|lie', 'Fens|ter', 'Fe|der|ball', 'Fisch|markt', 'Fla|sche', 'Fla|min|go',
+  'Früh|ling', 'Vo|gel|haus', 'Schal|ter', 'Schlüs|sel', 'Schnür|sen|kel', 'Schrau|ben|zie|her', 'Schwes|ter', 'Spa|ghet|ti', 'Spra|che', 'Spie|gel', 'Sta|di|on', 'Stern|war|te',
+  'Stroh|halm', 'Haus|tür', 'Ho|nig', 'Hun|de|lei|ne', 'Zu|cker', 'Zei|tung', 'Zau|be|rer', 'Zun|ge', 'Zug|fahrt', 'Qua|drat', 'Quit|tung',
+  '# Anfang mit c, x, y',
+  'Cam|ping|platz', 'Com|pu|ter', 'Clown', 'Cou|sin', 'Cent', 'Chor', 'Cha|os', 'Che|mie', 'Chi|na', 'Cha|rak|ter', 'Xy|lo|fon', 'Yo|ga',
+  'Yacht', 'Yp|si|lon', 'Ye|ti',
   '# Lange Wörter (vier und mehr Silben)',
-  'Ge|burts|tags|ku|chen', 'Ei|sen|bahn|brü|cke', 'Ka|ta|stro|phe', 'Ma|the|ma|tik', 'Kon|di|to|rei', 'Ver|ant|wor|tung', 'Schorn|stein|fe|ger', 'Mi|kro|fon', 'A|po|the|ke', 'Te|le|fon|zel|le',
-  'Wo|chen|markt', 'Fe|ri|en|woh|nung', 'Ak|ti|en|markt', 'U|ni|ver|si|tät', 'Ös|ter|reich', 'Wirt|schafts|stu|di|um', 'Fit|ness|stu|di|o', 'Lauf|schu|he', 'Schwimm|bril|le', 'Ge|sund|heit',
+  'Ge|burts|tags|ku|chen', 'Ei|sen|bahn|brü|cke', 'Ka|ta|stro|phe', 'Ma|the|ma|tik', 'Kon|di|to|rei', 'Ver|ant|wor|tung', 'Schorn|stein|fe|ger', 'Mi|kro|fon', 'A|po|the|ke', 'Te|le|fon|zel|le', 'Wo|chen|markt', 'Fe|ri|en|woh|nung',
+  'Ak|ti|en|markt', 'U|ni|ver|si|tät', 'Ös|ter|reich', 'Wirt|schafts|stu|di|um', 'Fit|ness|stu|di|o', 'Lauf|schu|he', 'Schwimm|bril|le', 'Ge|sund|heit', 'Streich|holz|schach|tel', 'Ge|schwin|dig|keits|be|gren|zung', 'Selbst|ver|ständ|lich|keit', 'Kreuz|fahrt|schiff',
+  'Zwetsch|gen|ku|chen', 'Kran|ken|kas|se', 'Psy|cho|lo|gie', 'Volks|wirt|schaft', 'Be|triebs|wirt|schaft', 'Un|ter|neh|mens|grün|dung', 'Fahr|rad|werk|statt', 'Bun|des|li|ga', 'Halb|ma|ra|thon', 'Re|kla|ma|ti|on', 'Di|gi|tal|ka|me|ra', 'Si|cher|heits|gurt',
+  'Haupt|bahn|hof', 'Roll|trep|pe', 'Wet|ter|vor|her|sa|ge',
   '# Einsilbige Wörter (schwierige Anfänge)',
-  'Strand', 'Pflicht', 'Knopf', 'Zweig', 'Schritt', 'Kreis', 'Blitz', 'Quatsch', 'Sprung', 'Glück',
+  'Strand', 'Pflicht', 'Knopf', 'Zweig', 'Schritt', 'Kreis', 'Blitz', 'Quatsch', 'Sprung', 'Glück', 'Baum', 'Brot',
+  'Traum', 'Pferd', 'Frosch', 'Flug', 'Schwarz', 'Strumpf', 'Zwölf', 'Mond', 'Licht', 'Raum', 'Arzt', 'Eis',
+  'Uhr', 'Wind', 'Jahr', 'Nacht', 'Spiel', 'Stern', 'Knie', 'Klang', 'Dorf',
 ].join('\n');
 
 
@@ -218,15 +250,24 @@ const LIMITS = {
   SHORT_MIN_SEC: 0.8,       // … unter dieser Dauer. Bewusst unter SLOW_MIN: 0,8 s und mehr ist ok, es zählt der weiche Verlauf.
                             // [normal gesprochene Silben auf der CD: 0,53–0,82 s, gedehnte: 1,5–2,7 s]
   // --- Klang und Rest des Wortes ---
-  REST_MIN_SEC: 0.25,       // mehrsilbige Wörter: Rest mindestens so lang pro weiterer Silbe (s)
-  REST_FLUX_MIN: 45,        // … und mit so viel Klangänderung (dB/s, reine Klangfarbe)
-  REST_SYL_MAX_SEC: 0.9,    // … aber höchstens so lang pro Silbe (sonst „Zeitlupe“)
+  // „Rest fehlt“ nur, wenn alle drei zutreffen: kein schneller Klangwechsel am Ende, Rest sehr kurz, Klang ändert sich kaum
+  REST_TAIL_MIN_SEC: 0.05,  // schneller Teil am Ende kürzer als so viele s …            [Testsammlung: gesprochener Rest 0,05–0,3 s, ohne Rest 0,00–0,04 s]
+  REST_MIN_SEC: 0.2,        // … Rest insgesamt kürzer als so viele s …
+  REST_TAIL_FLUX: 125,      // … und Klangänderung am Ende unter so vielen dB/s          [ohne Rest: 95 % unter 104; mit Rest: 95 % über 129]
+  REST_FLUX_MIN: 45,        // oder: Rest vorhanden, aber fast ohne Klangänderung (dB/s) = auch gedehnt
+  REST_SYL_MAX_SEC: 0.9,    // Rest zu langsam: länger als so viele s pro Silbe …
+  REST_BASE_SEC: 0.8, REST_PER_SYL_SEC: 0.22,   // … oder länger als 0,8 s + 0,22 s je weiterer Silbe …   [CD „Berlin“: Rest 0,68–0,82 s]
+  REST_SLOW_FLUX: 90,       // … und dabei träge im Klang (dB/s)
   BREAK_FAIL_SEC: 0.5,      // Stille mitten im Wort ab so vielen Sekunden = abgesetzt
   // --- Lautstärkeverlauf (nur stimmhafte Laute der Dehnung) ---
-  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,1 (Milch), sonst unter −0,7]
+  // Einsatz „zu hart“ = Stimme wird schlagartig laut UND ist sofort (fast) so laut wie die Mitte der Dehnung
+  ONSET_RATE: 150,          // schlagartig: schneller als so viele dB pro s                [CD gedehnt: 86–209, Milch 237 (dort gilt der eigene Wert)]
+  ONSET_FULL_DB: -0.3,      // … und Anfang höchstens so viel leiser als die Mitte = „etwas plötzlich“ („Fast“; null = nicht prüfen)   [CD: bei schnellem Einsatz höchstens −0,6]
+  ONSET_HARD_DB: 1.0,       // … ab hier „zu hart“ („Nochmal“)
+  START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,0 (Milch), sonst höchstens −0,6]
   END_FADE_DB: -3,          // Ende so viel leiser als die Mitte …                         [CD: kleinster Wert +1,3]
   SLOPE_FADE: -2,           // … und der Verlauf fällt um mehr als so viele dB pro s       [CD: kleinster Wert +2,8]
-  SLOPE_MIN: 2.5,           // Lautstärke muss mindestens so viel pro s ansteigen (null = nicht prüfen)   [CD: kleinster Wert 3,1; vorher 1,0]
+  SLOPE_MIN: 1.8,           // Lautstärke muss nach dem Einsatz mindestens so viel pro s ansteigen (null = nicht prüfen)   [CD: kleinster Wert 3,2]
   SLOPE_RISING: 3.0,        // ab so viel Anstieg wird „steigt sanft an“ gelobt
   // --- Stimmführung (nur Dehnung) ---
   PITCH_STEPS_MAX: 0,       // erlaubte Tonsprünge (> 3 Halbtöne, dauerhaft)               [CD: 0]
@@ -243,7 +284,7 @@ const LIMITS = {
   INHALE_HINT_MIN_SEC: 0.2, // erst ab so langem hörbarem Einatmen direkt vor dem Wort (s)
 };
 // Nachsichtigere Stufe („normal“): überschreibt einzelne Werte von oben
-const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5,
+const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5, ONSET_FULL_DB: null, ONSET_HARD_DB: 2,
   PITCH_STEPS_MAX: 1, PITCH_WOBBLE_MAX: 0.3, PITCH_DRIFT_MIN_ST: -8, VOICE_BREAK_MAX_SEC: 0.35, ROUGH_MAX: 1.2, AIR_MIN_SEC: 0.35, AIR_EXTRA_SEC: 0.25, INHALE_HINT: false };
 const LIMITS_STRICT = Object.assign({}, LIMITS);   // Sicherungskopie der strengen Werte
 function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === 'normal' ? LIMITS_NORMAL : {}); }
@@ -254,6 +295,13 @@ function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === '
 const SETTINGS = {
   MIN_SNR_DB: 12, ONSET_ABOVE_FLOOR_DB: 8, ONSET_HOLD_SEC: 0.05, BAND_MIN_SNR: 4,
   BREAK_SEC: 0.2, BREAK_ABOVE_FLOOR_DB: 3,
+  ONSET_SPAN_SEC: 0.1, ONSET_RANGE_DB: 20, ONSET_WINDOW_SEC: 0.5,   // Einsatz: steilster Anstieg über 0,1 s, nur die oberen 20 dB, in der ersten 0,5 s der Stimme
+  SLOPE_SKIP_SEC: 0.35,        // „Lauter werden“ erst so viele s nach dem Einsatz messen (sonst zählt der weiche Einsatz schon als Anstieg)
+  TAIL_SEC: 0.8, TAIL_RANGE_DB: 15, TAIL_EDGE_FLUX: 115,   // Rest des Wortes: schnellen Klangwechsel (dB/s) in den letzten 0,8 s suchen
+  BREAK_SKIP_SEC: 0.5,         // Stimmaussetzer erst so viele s nach dem Beginn prüfen (davor: natürlich stimmloses „r“ in Fra, Pro, Dra)
+  BREAK_ISLAND_SEC: 0.06, BREAK_R_FRACTION: 0.8,   // Stimmaussetzer: Stimmhaftigkeit unter 80 % des üblichen Werts; Inseln unter 60 ms zählen nicht als Stimme
+  CLIP_LEVEL: 0.97, CLIP_MIN_SHARE: 0.002,   // Übersteuert: mehr als 0,2 % der Messwerte am Anschlag
+  NOISY_SNR_DB: 28,            // unter so vielen dB Abstand zum Grundrauschen: Hinweis „laute Umgebung“
   AIR_NOISE_DB: 5,             // „Luft“ = so viele dB über dem Grundrauschen, aber noch ohne Tonhöhe
   GRIP_BELOW_DB: 10,           // Schleifpunkt: Stimme „greift“, sobald sie höchstens so viele dB unter dem Pegel der Dehnung liegt (30 ms gehalten)
   GRIP_SPAN_SEC: 0.05,         // … Anstieg dort gemessen über so viele s (dB je 50 ms)
@@ -290,29 +338,32 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
                 del(k) { try { localStorage.removeItem(k); } catch (e) { /* gesperrt */ } } };
 const showBanner = (m) => { $('banner').textContent = m; $('banner').hidden = !m; };
 // Aufnahme-Bedienelemente: Hauptseite oder Testmodus
-const UI_MAIN = { btn: 'rec', status: 'status', meter: 'meter', wrap: 'meterWrap', base: '', idle: '● Sprechen', mode: 'main' };
-const UI_TEST = { btn: 'testRec', status: 'testStatus', meter: 'testMeter', wrap: 'testMeterWrap', base: 'btn primary ', idle: '● Aufnehmen', mode: 'test' };
-let RU = UI_MAIN;
+const UI_MAIN = { btn: 'rec', status: 'status', mode: 'main' };
+const UI_TEST = { btn: 'testRec', status: 'testStatus', meter: 'testMeter', wrap: 'testMeterWrap', mode: 'test' };
+let RU = UI_MAIN, practice = 'screenMain';                              // practice: Übungs- oder Ergebnisseite (dahin führt „Zurück“)
 const setStatus = (t) => { $(RU.status).textContent = t; };
 function show(name) {
-  const nu = name === 'screenTest' ? UI_TEST : UI_MAIN;
-  if (nu !== RU) { if (rec) { teardown(); rec = null; } setRecUI('idle'); RU = nu; setRecUI('idle'); }
+  const nu = name === 'screenTest' ? UI_TEST : UI_MAIN, pr = name === 'screenMain' || name === 'screenFb';
+  if (rec && (nu !== RU || !pr) && !(nu === RU && nu === UI_TEST)) { teardown(); rec = null; }
+  if (nu !== RU) { setRecUI('idle'); RU = nu; }
+  stopPlay(); if (pr) practice = name;
   for (const s of ['screenMain', 'screenFb', 'screenSet', 'screenTest', 'screenLog']) $(s).hidden = s !== name;
-  $('bar').hidden = name !== 'screenMain'; window.scrollTo(0, 0);
+  $('bar').hidden = $('dock').hidden = !pr; $('markTher').classList.toggle('off', name !== 'screenFb');
+  if (!rec) setRecUI('idle'); window.scrollTo(0, 0);
 }
 
 // ---------- Wörter ----------
 let words = [], deck = [], cur = null, lastResult = null, showSyl = store.get('dehn_syl', '0') === '1';
 const parseWords = (txt) => txt.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => {
   const parts = l.split('|').map((p) => p.trim()).filter(Boolean), text = parts.join('');
-  return { parts, text, syl: parts.length, ref: REF_WORDS[text.toLowerCase()] || null };
+  return { parts, text, syl: parts.length, ref: REF_WORDS[text.toLowerCase()] || null, stopStart: stopStart(text) };
 });
 // Luft-Check pro Wort: Standard aus dem ersten Laut, eigene Wahl wird gespeichert
 let airPref = {}; try { airPref = JSON.parse(store.get('dehn_air', '{}')) || {}; } catch (e) { airPref = {}; }
 const airDefault = (w) => { const p = wordPhones(w.text)[0]; return !!p && SETTINGS.AIR_START_CLASSES.includes(p.c); };
 const airOn = (w) => (w.text in airPref ? !!airPref[w.text] : airDefault(w));
 // Gespeicherte Liste = unveränderte alte Standardliste? Dann verwerfen, damit neue Wörter ankommen (Prüfsumme der alten Listen)
-const WORDS_OLD_DEFAULTS = ['1qyy3ob:1352'];
+const WORDS_OLD_DEFAULTS = ['1qyy3ob:1352', '16x8cqa:2570'];
 const wordsHash = (s) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36) + ':' + s.length; };
 function saveWordsText(txt) { if (txt.trim() === WORDS_DEFAULT.trim() || WORDS_OLD_DEFAULTS.includes(wordsHash(txt))) store.del('dehn_words'); else store.set('dehn_words', txt); }
 function loadWords() {
@@ -329,21 +380,22 @@ function nextWord() {
 function renderWord() {
   const w = $('word'); w.textContent = '';
   cur.parts.forEach((p, i) => {
-    if (showSyl && i) { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '·'; w.append(s); }
+    if (i) { const s = document.createElement('span'); if (showSyl) { s.className = 'sep'; s.textContent = '·'; w.append(s, document.createElement('wbr')); } else w.append('\u00AD'); }   // nur an Silbengrenzen umbrechen
     const sp = document.createElement('span'); if (showSyl && cur.syl > 1 && i === 0) sp.className = 'first'; sp.textContent = p; w.append(sp);
   });
+  const n = cur.text.length + (showSyl ? (cur.syl - 1) * 0.6 : 0);     // Schriftgröße so, dass das Wort möglichst in eine Zeile passt
+  w.style.fontSize = clamp(Math.min(window.innerWidth, 520) * 0.9 / (n * 0.6), 34, 76) + 'px';
   $('hint').textContent = !showSyl ? '' : cur.syl > 1 ? 'Nur die blaue Silbe dehnen, den Rest normal sprechen.' : 'Jeden Laut dehnen und ineinander gleiten lassen.';
-  $('sylBtn').classList.toggle('on', showSyl); setStatus('');
-  const ao = airOn(cur); $('airBtn').classList.toggle('on', ao); $('airBtn').textContent = ao ? 'Luft-Check ✓' : 'Luft-Check';
+  $('sylBtn').classList.toggle('on', showSyl); setStatus(''); $('airBtn').classList.toggle('on', airOn(cur));
 }
 $('airBtn').addEventListener('click', () => {
   const v = !airOn(cur); if (v === airDefault(cur)) delete airPref[cur.text]; else airPref[cur.text] = v; store.set('dehn_air', JSON.stringify(airPref));
   renderWord(); setStatus(v ? `Luft-Check für „${cur.text}“ an: Hinweis, wenn vor der Stimme Luft entweicht.` : `Luft-Check für „${cur.text}“ aus.`);
 });
 $('sylBtn').addEventListener('click', () => { showSyl = !showSyl; store.set('dehn_syl', showSyl ? '1' : '0'); renderWord(); });
-// Live-Graph beim Sprechen (Lautstärke wie im Ergebnis-Graph, dazu die Tonhöhe)
+// Live-Graph beim Sprechen (Lautstärke wie im Ergebnis-Graph)
 let liveOn = store.get('dehn_live', '0') === '1';
-function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); $('liveBtn').textContent = liveOn ? 'Live ✓' : 'Live'; }
+function renderLiveBtn() { $('liveBtn').classList.toggle('on', liveOn); }
 $('liveBtn').addEventListener('click', () => { liveOn = !liveOn; store.set('dehn_live', liveOn ? '1' : '0'); renderLiveBtn(); if (!liveOn) $('live').hidden = true;
   setStatus(liveOn ? 'Live-Graph an: Beim Sprechen siehst du, wie die Lautstärke ansteigt.' : 'Live-Graph aus.'); });
 renderLiveBtn();
@@ -378,26 +430,43 @@ async function resampleTo(samples, sr, target) {
   return (await off.startRendering()).getChannelData(0);
 }
 function setRecUI(state) {
-  const b = $(RU.btn); b.className = RU.base + (state === 'listen' ? 'listen' : state === 'speak' ? 'speak' : '');
+  const b = $(RU.btn), cls = state === 'listen' || state === 'speak' ? state : '';
   b.disabled = state === 'arm' || state === 'busy';
-  b.textContent = { idle: RU.idle, arm: 'Moment …', listen: 'Jetzt sprechen', speak: 'Ich höre … (fertig? tippen)', busy: 'Auswertung …' }[state];
-  $(RU.wrap).hidden = !(state === 'arm' || state === 'listen' || state === 'speak');
+  if (RU === UI_TEST) {
+    b.className = 'btn primary ' + cls; b.textContent = { idle: '● Aufnehmen', arm: 'Moment …', listen: 'Jetzt sprechen', speak: 'Ich höre … (fertig? tippen)', busy: 'Auswertung …' }[state];
+    $(RU.wrap).hidden = !(state === 'arm' || cls); return;
+  }
+  b.className = cls; b.style.setProperty('--lvl', 0); $('status').className = 'status ' + cls; $('next').disabled = state === 'busy';
+  $('recCap').textContent = { idle: $('screenFb').hidden ? 'Sprechen' : 'Nochmal', arm: 'Moment', listen: 'Abbrechen', speak: 'Fertig', busy: 'Moment' }[state];
+  if (state !== 'idle') setStatus({ arm: 'Kurz still sein …', listen: 'Jetzt sprechen', speak: 'Ich höre …', busy: 'Auswertung …' }[state]);
 }
-function recClick() { getAC().resume(); if (!rec) startRecording(); else if (rec.phase === 'speak') finishRecording(); else if (rec.phase === 'listen') cancelRecording('Abgebrochen.'); }
+const setLevel = (v) => { if (RU === UI_MAIN) $('rec').style.setProperty('--lvl', v.toFixed(2)); else $(RU.meter).style.width = v * 100 + '%'; };
+function recClick() {
+  getAC().resume();
+  if (rec) { if (rec.phase === 'speak') finishRecording(); else if (rec.phase === 'listen') cancelRecording('Abgebrochen.'); return; }
+  if (practice === 'screenFb' && RU === UI_MAIN) show('screenMain');     // „Nochmal“: dasselbe Wort, sofort aufnehmen
+  startRecording();
+}
 $('rec').addEventListener('click', recClick);
+$('next').addEventListener('click', () => {                             // nach einem Versuch oder mitten in der Aufnahme: neues Wort und sofort weiter aufnehmen, sonst nur blättern
+  getAC().resume(); const go = !!rec || practice === 'screenFb'; if (rec) { teardown(); rec = null; }
+  nextWord(); if (go) startRecording();
+});
 
+let starting = false;
 async function startRecording() {
-  if (rec) return;
-  showBanner(''); const ctx0 = getAC(), resumed = ctx0.resume();       // im Klick sofort wecken (iPhone)
+  if (rec || starting) return;
+  starting = true; const home = RU === UI_MAIN ? 'screenMain' : 'screenTest'; showBanner(''); stopPlay(); const ctx0 = getAC(), resumed = ctx0.resume();       // im Klick sofort wecken (iPhone)
   try {
     const live = micStream && micStream.active && micStream.getAudioTracks().every((tr) => tr.readyState === 'live' && tr.enabled);
     if (!live)
       // ohne automatische Pegelregelung/Rauschfilter, sonst wird der Lautstärkeverlauf verfälscht
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
-    showBanner('Mikrofon nicht verfügbar: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert – in den Browser-Einstellungen erlauben.' : e.message)); return;
+    showBanner('Mikrofon nicht verfügbar: ' + (e.name === 'NotAllowedError' ? 'Zugriff verweigert – in den Browser-Einstellungen erlauben.' : e.message)); starting = false; return;
   }
-  const ctx = ctx0; try { await resumed; } catch (e) { /* weiter */ }
+  const ctx = ctx0; try { await resumed; } catch (e) { /* weiter */ } starting = false;
+  if ($(home).hidden) return;   // inzwischen weggeblättert
   const src = ctx.createMediaStreamSource(micStream), hp = ctx.createBiquadFilter(), an = ctx.createAnalyser(), mute = ctx.createGain(), proc = ctx.createScriptProcessor(4096, 1, 1);
   hp.type = 'highpass'; hp.frequency.value = SETTINGS.REC_HIGHPASS_HZ;      // Brummen, Rumpeln, Tischklopfen (tiefe Frequenzen) weg
   an.fftSize = 2048; mute.gain.value = 0; const chunks = [], t0 = performance.now();   // 2048 Werte für die Tonhöhe, Pegel wie bisher aus den letzten 1024
@@ -406,7 +475,7 @@ async function startRecording() {
   rec = { mode: RU.mode, phase: 'arm', t0, chunks, nodes: [src, hp, proc, mute], sr: ctx.sampleRate, base: [], voiceMs: 0, silenceMs: 0, voicedTotal: 0, speakStart: 0, last: performance.now(), baseDb: -70 };
   const live = liveOn && rec.mode === 'main' ? { pts: [], start: 0, lastT: -1 } : null;
   $('live').hidden = !live; if (live) drawLive(live);
-  setRecUI('arm'); setStatus('Kurz still sein …');
+  setRecUI('arm'); if (rec.mode === 'test') setStatus('Kurz still sein …');
   const buf = new Float32Array(an.fftSize), thr = { arm: SETTINGS.REC_ARM_MS, noVoice: 20000, silence: SETTINGS.REC_SILENCE_MS, minVoice: SETTINGS.REC_MIN_VOICE_MS, maxSpeak: SETTINGS.REC_MAX_SPEAK_MS };
   const loop = () => {
     if (!rec) return;
@@ -426,13 +495,13 @@ async function startRecording() {
       for (let k = add.length - 1; k >= 0; k--) live.pts.push(add[k]); if (add.length) live.lastT = add[0].t;
       drawLive(live);
     }
-    $(RU.meter).style.width = clamp((db + 60) / 50, 0, 1) * 100 + '%';
+    setLevel(clamp((db + 60) / 50, 0, 1));
     if (rec.phase === 'arm') {
       if (el >= SETTINGS.REC_SKIP_MS) rec.base.push(db);              // Klick nicht in die Rauschmessung
-      if (el >= thr.arm) { const okv = rec.base.filter((v) => v > -100); rec.baseDb = okv.length ? percentile(okv, 50) : -70; /* Anfangs-Nullen ignorieren, robust falls man schon spricht */ rec.phase = 'listen'; setRecUI('listen'); setStatus('Sprich das Wort, ich höre, wann du fertig bist.'); }
+      if (el >= thr.arm) { const okv = rec.base.filter((v) => v > -100); rec.baseDb = okv.length ? percentile(okv, 50) : -70; /* Anfangs-Nullen ignorieren, robust falls man schon spricht */ rec.phase = 'listen'; setRecUI('listen'); if (rec.mode === 'test') setStatus(''); }
     } else if (rec.phase === 'listen') {
       rec.voiceMs = db > rec.baseDb + SETTINGS.REC_VOICE_DB ? rec.voiceMs + dtMs : 0;
-      if (rec.voiceMs >= 150) { rec.phase = 'speak'; rec.silenceMs = 0; rec.voicedTotal = rec.voiceMs; rec.speakStart = now; setRecUI('speak'); setStatus(''); }
+      if (rec.voiceMs >= 150) { rec.phase = 'speak'; rec.silenceMs = 0; rec.voicedTotal = rec.voiceMs; rec.speakStart = now; setRecUI('speak'); }
       else if (el > thr.arm + thr.noVoice) return cancelRecording('Keine Stimme gehört. Nochmal tippen und sprechen.');
     } else if (rec.phase === 'speak') {
       if (db > rec.baseDb + SETTINGS.REC_VOICE_DB) rec.voicedTotal += dtMs;
@@ -449,15 +518,16 @@ async function startRecording() {
 function teardown() { cancelAnimationFrame(rec.raf); rec.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } }); }
 function cancelRecording(msg) { teardown(); rec = null; setRecUI('idle'); setStatus(msg); }
 async function finishRecording() {
-  const r = rec; teardown(); rec = null; setRecUI('busy'); setStatus('');
+  const r = rec, word = cur; teardown(); rec = null; setRecUI('busy');
   try {
     const raw = new Float32Array(r.chunks.reduce((n, c) => n + c.length, 0)); let o = 0;
     for (const c of r.chunks) { raw.set(c, o); o += c.length; }
+    let hot = 0; for (let i = 0; i < raw.length; i++) if (Math.abs(raw[i]) >= SETTINGS.CLIP_LEVEL) hot++;
     const smp = await resampleTo(raw, r.sr, ANALYSIS_SR);
     if (r.mode === 'test') { setRecUI('idle'); testFromRecording(smp); return; }
-    const res = evaluateRecording(smp, cur);
-    showResult(res.t, res.j);
-    logPrepare(res, cur);                                              // nur vormerken, gespeichert wird erst per „☆ Speichern“
+    const res = evaluateRecording(smp, word); res.t.clipped = hot > raw.length * SETTINGS.CLIP_MIN_SHARE;
+    showResult(res.t, res.j, res.audio); setStatus('');
+    logPrepare(res, word);                                              // nur vormerken, gespeichert wird erst per „☆ Speichern“
   } catch (e) { console.error(e); showBanner('Auswertung fehlgeschlagen: ' + (e.message || e)); }
   setRecUI('idle');
 }
@@ -472,40 +542,67 @@ function normalizePeak(x) {                                          // Lautstä
 function evaluateRecording(raw, word) {
   const all = normalizePeak(raw), ref = all.subarray(0, Math.min(all.length, Math.round(SETTINGS.NOISE_REF_SEC * ANALYSIS_SR)));
   const reg = findWordRegion(all, ANALYSIS_SR, SETTINGS), samples = reg ? all.subarray(reg.start, reg.end) : all;   // nur der Abschnitt mit dem Wort
-  const air = airOn(word), t = analyzeTake(samples, ANALYSIS_SR, SETTINGS, ref), j = judge(t, Object.assign({}, word, { airCheck: air }), LIMITS);
+  const air = airOn(word), t = analyzeTake(samples, ANALYSIS_SR, SETTINGS, ref, word.syl), j = judge(t, Object.assign({}, word, { airCheck: air }), LIMITS);
   j.airCheck = air;
   return { t, j, audio: reg ? raw.subarray(reg.start, reg.end) : raw };
 }
-const valuesText = (t, j) => t.valid ? `Start ${fmt(t.tOn, 2)} s · Dehnung ${fmt(t.slowDur, 2)} s · Anstieg ${Math.round(t.rise * 1000)} ms` + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
+const valuesText = (t, j) => t.valid ? `Dehnung ${fmt(t.slowDur, 2)} s` + (t.onset ? ` · Einsatz ${Math.round(t.onset.rate)} dB/s` : '') + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
 
 // ---------- Rückmeldung ----------
 const TITLES = { fast: 'Zu schnell', short: 'Etwas zu kurz gedehnt', long: 'Zu lang gedehnt', whole: 'Ganzes Wort gedehnt', rest: 'Rest des Wortes fehlt',
-  restslow: 'Rest in Zeitlupe', flux: 'Übergänge zu zackig', break: 'Pause im Wort', hard: 'Anfang zu laut', fade: 'Lautstärke sinkt', flat: 'Lautstärke steigt nicht an',
-  pitch: 'Tonhöhe unruhig', air: 'Luft wird knapp', voicebreak: 'Stimmabbruch', rough: 'Lautstärke ruckelt', word: 'Anderes Wort?', airstart: 'Luft vor dem Laut', inhale: 'Einatmen hörbar' };
+  restslow: 'Rest zu langsam', break: 'Pause im Wort', hard: 'Einsatz zu hart', onset: 'Einsatz etwas plötzlich', fade: 'Wird leiser', flat: 'Wird nicht lauter',
+  pitch: 'Tonhöhe unruhig', air: 'Luft wird knapp', voicebreak: 'Stimme setzt aus', rough: 'Lautstärke ruckelt', airstart: 'Luft vor dem Laut', inhale: 'Einatmen hörbar' };
 const LEVEL_TEXT = { gut: 'Gut ✓', fast: 'Fast', nochmal: 'Nochmal' };
-function showResult(t, j) {
-  lastResult = { t, j, word: cur };
+// Die Kriterien der Ergebniszeile und welche Fehler dazugehören
+const CRITERIA = [['Einsatz', ['hard', 'onset']], ['Dauer', ['fast', 'short', 'long', 'whole']], ['Lauter', ['fade', 'flat', 'loud']], ['Stimme', ['pitch', 'air', 'voicebreak', 'rough', 'break']], ['Rest', ['rest', 'restslow']], ['Luft', ['airstart', 'inhale']]];
+let lastTry = null;                                                     // voriger Versuch: für „besser als eben“
+function showResult(t, j, audio) {
+  lastResult = { t, j, word: cur, audio: audio || null };
   show('screenFb');
   $('fbWord').textContent = cur.parts.join(' · ');
-  const bad = j.items.filter((i) => !i.ok), v = $('verdict'), lv = j.level || (j.pass ? 'gut' : 'nochmal');
-  v.className = 'verdict ' + (lv === 'gut' ? 'ok' : lv === 'fast' ? 'fast' : 'bad');
-  v.textContent = lv === 'gut' ? 'Gut ✓ – sehr gut prolongiert' : `${LEVEL_TEXT[lv]} – ${(bad[0] && TITLES[bad[0].key]) || 'noch nicht ganz'}`;
-  const more = $('strictness').value === 'streng' ? bad.slice(1, 3).map((i) => TITLES[i.key]).filter(Boolean) : [];   // „normal“: nur der wichtigste Fehler
+  const strict = $('strictness').value === 'streng', bad = j.items.filter((i) => !i.ok), lv = j.level || 'nochmal', good = lv === 'gut';
+  $('verdict').className = 'verdict ' + (good ? 'ok' : lv === 'fast' ? 'fast' : 'bad'); $('verdict').textContent = LEVEL_TEXT[lv];
+  const say = (it) => { $('fbText').textContent = it.text; };
+  if (good) $('fbText').textContent = 'Weich eingesetzt, gleichmäßig gedehnt.'; else say(bad[0]);
+  // Kriterien: ✓ passt, ! fast, ✗ nochmal. Antippen zeigt den Satz dazu. („normal“ zeigt nur den wichtigsten Fehler, ohne Zeile)
+  const box = $('crit'), failed = new Set(); box.textContent = ''; box.hidden = !strict || !t.valid;
+  if (t.valid) for (const [name, keys] of CRITERIA) {
+    const its = j.items.filter((i) => keys.includes(i.key) || (name === 'Dauer' && i.key === 'dur')); if (!its.length) continue;
+    const it = its.find((i) => !i.ok) || its[0], b = document.createElement('button'), st = it.ok ? 'ok' : it.sev === 'major' ? 'bad' : 'warn';
+    if (!it.ok) failed.add(name);
+    b.className = st; b.innerHTML = `<b>${{ ok: '✓', warn: '!', bad: '✗' }[st]}</b>${name}`; if (it === bad[0]) b.classList.add('sel');
+    b.addEventListener('click', () => { say(it); for (const x of box.children) x.classList.toggle('sel', x === b); }); box.append(b);
+  }
+  const better = lastTry && lastTry.text === cur.text && t.valid ? [...lastTry.failed].filter((k) => !failed.has(k)) : [];
+  $('fbNote').textContent = t.clipped ? 'Aufnahme übersteuert: Handy etwas weiter weg halten, sonst ist das Ergebnis ungenau.' : t.valid && t.snr < SETTINGS.NOISY_SNR_DB ? 'Es ist recht laut um dich herum, das Ergebnis ist ungenauer.'
+    : better.length ? `Besser als eben: ${better.join(' und ')} ${better.length > 1 ? 'passen' : 'passt'} jetzt.` : '';
+  lastTry = t.valid ? { text: cur.text, failed } : null;
   let ch = null, marks = new Set(), w0 = null;
-  if (t.valid) { try { ch = buildChunks(t, cur); ($('strictness').value === 'streng' ? bad : bad.slice(0, 1)).forEach((it, k) => { const w = issueWhere(it, t, ch, cur); if (w) { w.idx.forEach((i) => marks.add(i)); if (k === 0) w0 = w; } }); } catch (e) { console.warn(e); ch = null; } }
-  $('fbText').textContent = lv === 'gut' ? '' : bad[0].text + (w0 && w0.text ? ' Stelle: ' + w0.text + '.' : '') + (more.length ? ' Außerdem: ' + more.join(', ') + '.' : '');
-  $('vals').textContent = valuesText(t, j);
+  if (t.valid) { try { ch = buildChunks(t, cur); (strict ? bad : bad.slice(0, 1)).forEach((it, k) => { const w = issueWhere(it, t, ch, cur); if (w) { w.idx.forEach((i) => marks.add(i)); if (k === 0) w0 = w; } }); } catch (e) { console.warn(e); ch = null; } }
   logMarkReset();
-  lastResult.ch = ch; lastResult.marks = marks; lastResult.markT = lv !== 'gut' && w0 && w0.time != null ? w0.time : null; $('legWhere').hidden = !(marks.size && lv !== 'gut');
-  const good = lv === 'gut';
-  $('again').textContent = good ? 'Noch einmal' : 'Nochmal versuchen';
-  $('next').textContent = good ? 'Nächstes Wort ▸' : 'Überspringen ▸';
-  $('next').className = 'btn' + (good ? ' primary' : ''); $('again').className = 'btn' + (good ? '' : ' primary');
-  $('plot').hidden = !t.valid; $('legTarget').parentElement.hidden = !t.valid;
-  if (t.valid) requestAnimationFrame(() => drawPlot(t, j, cur, ch, good ? new Set() : marks, lastResult.markT));
+  lastResult.ch = ch; lastResult.marks = good ? new Set() : marks; lastResult.markT = !good && w0 && w0.time != null ? w0.time : null;
+  $('fbGraph').hidden = !t.valid; $('playBtn').hidden = !audio; $('legGrip').hidden = t.tGrip == null; $('vals').innerHTML = valuesTable(t, j);
+  if (t.valid) requestAnimationFrame(redraw);
 }
-$('next').addEventListener('click', () => { getAC().resume(); nextWord(); startRecording(); });   // direkt weiter aufnehmen
-$('again').addEventListener('click', () => { getAC().resume(); show('screenMain'); setStatus(''); startRecording(); });   // direkt wieder aufnehmen
+const redraw = () => { const r = lastResult; if (r && r.t.valid && !$('screenFb').hidden) r.X = drawPlot(r.t, r.j, r.word, r.ch, r.marks, r.markT); };
+function valuesTable(t, j) {
+  if (!t.valid) return ''; const p = t.profile || {}, q = p.pitch || {}, L = LIMITS, rows = [['', 'du', 'gut']];
+  rows.push(['Dehnung', fmt(t.slowDur, 2) + ' s', `${fmt(Math.min(L.SHORT_HINT ? L.SHORT_MIN_SEC : j.lo * L.TOO_FAST_FRACTION, j.lo))}–${fmt(j.hi)} s`]);
+  if (t.onset && p.startRel != null) rows.push(['Einsatz', `${Math.round(t.onset.rate)} dB/s, Anfang ${fmt(p.startRel)} dB`, `unter ${L.ONSET_RATE} dB/s oder unter ${fmt(L.ONSET_FULL_DB == null ? L.ONSET_HARD_DB : L.ONSET_FULL_DB)} dB`]);
+  if (p.slopeLate != null) rows.push(['Lauter werden', fmt(p.slopeLate) + ' dB/s', 'über ' + fmt(L.SLOPE_MIN == null ? L.SLOPE_FADE : L.SLOPE_MIN)]);
+  if (q.wobble != null) rows.push(['Tonhöhe wackelt', fmt(q.wobble, 2) + ' Halbtöne', 'unter ' + fmt(L.PITCH_WOBBLE_MAX, 2)]);
+  if (p.breakMax != null) rows.push(['Stimme setzt aus', fmt(p.breakMax, 2) + ' s', 'unter ' + fmt(L.VOICE_BREAK_MAX_SEC, 2)]);
+  if (lastResult.word.syl > 1) rows.push(['Rest des Wortes', fmt(t.restDur, 2) + ' s', '']);
+  if (j.airCheck && t.airDur != null) rows.push(['Luft vor der Stimme', fmt(t.airDur, 2) + ' s', 'unter ' + fmt(L.AIR_MIN_SEC, 2)]);
+  if (t.tGrip != null) rows.push(['Schleifpunkt nach', fmt(t.gripLead, 2) + ' s', '']);
+  return '<table class="ttab">' + rows.map((r, i) => '<tr>' + r.map((c) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('') + '</tr>').join('') + '</table>';
+}
+// Eigenen Versuch anhören, die Linie läuft im Graph mit
+$('playBtn').addEventListener('click', () => {
+  if (player && !player.paused) return stopPlay(); const r = lastResult; if (!r || !r.audio) return;
+  play({ wav: r.wav || (r.wav = wavBytes(r.audio, ANALYSIS_SR)) }); const me = player; $('playBtn').textContent = '■ Stopp'; me.onended = stopPlay;
+  const step = () => { if (player !== me || me.paused && me.currentTime > 0) return; if (r.X) { $('head').hidden = false; $('head').style.left = r.X(me.currentTime) + 'px'; } requestAnimationFrame(step); }; step();
+});
 
 // ---------- Wo im Wort? Laut-/Silbenzeile und Zuordnung der Fehler ----------
 // Verlässlich trennbar: Rauschlaute (sch, s, f, ch, h), Verschlusslaute (p, t, k, b, d, g) und die Grenze gedehnte Silbe / Rest.
@@ -516,15 +613,13 @@ function buildChunks(t, word) {
   const tStart = al ? Math.min(al.seg[0].t0, t.tOn) : t.tOn, tEnd = t.tOff, sylT = [];
   if (parts.length === 1) sylT.push([tStart, tEnd]);
   else {
-    const se = clamp(t.tSlowEnd, tStart + 0.05, tEnd - 0.05), restLen = parts.slice(1).reduce((n, p) => n + p.length, 0); sylT.push([tStart, se]);
-    let a = se; parts.slice(1).forEach((p) => { const d = (tEnd - se) * p.length / restLen; sylT.push([a, a + d]); a += d; });
+    const se = clamp(t.tSlowEnd, tStart + 0.05, tEnd - 0.05); sylT.push([tStart, se], [se, tEnd]);   // gedehnte Silbe, normal gesprochener Rest
   }
   const chunks = [];
-  if (!al || al.conf < 0.6) { parts.forEach((p, s) => chunks.push({ label: p, t0: sylT[s][0], t1: sylT[s][1], syl: s })); return chunks; }
+  if (!al || al.conf < 0.6) { chunks.push({ label: parts[0], t0: sylT[0][0], t1: sylT[0][1], syl: 0 }); if (sylT[1]) chunks.push({ label: parts.slice(1).join(''), t0: sylT[1][0], t1: sylT[1][1], syl: 1 }); return chunks; }
   let li = 0; const phs = al.seg.map((sg) => { let s = ends.findIndex((e) => li < e); if (s < 0) s = parts.length - 1; li += sg.g.length; return { ...sg, syl: s }; });
-  parts.forEach((p, s) => {
-    const [s0, s1] = sylT[s];
-    if (s > 0) { chunks.push({ label: p, t0: s0, t1: s1, syl: s }); return; }   // Rest: je Silbe ein Block
+  sylT.forEach(([s0, s1], s) => {
+    const p = parts[s]; if (s > 0) { chunks.push({ label: parts.slice(1).join(''), t0: s0, t1: s1, syl: 1 }); return; }
     let curC = null; const list = [];
     for (const ph of phs.filter((x) => x.syl === 0)) {
       const a = clamp(ph.t0, s0, s1), b = clamp(ph.t1, s0, s1), son = SONOR.includes(ph.c);
@@ -545,7 +640,7 @@ function issueWhere(item, t, ch, word) {
   const syl0 = ch.map((c, i) => (c.syl === 0 ? i : -1)).filter((i) => i >= 0), rest = ch.map((c, i) => (c.syl > 0 ? i : -1)).filter((i) => i >= 0);
   const syl0Text = word.syl > 1 ? `in der gedehnten Silbe „${word.parts[0]}“` : '';
   switch (item.key) {
-    case 'hard': return { idx: [0], text: `am Anfang, bei ${lab(0)}` };
+    case 'hard': case 'onset': return { idx: [0], text: `am Anfang, bei ${lab(0)}`, time: t.onset ? t.onset.at : null };
     case 'airstart': return { idx: [0], text: `vor ${lab(0)}`, time: t.tAir };
     case 'inhale': return { idx: [0], text: `vor ${lab(0)}`, time: t.tInhale };
     case 'pitch': return q.jumpAts && q.jumpAts.length ? at(q.jumpAts[0]) : { idx: syl0, text: syl0Text };
@@ -604,7 +699,6 @@ function drawPlot(t, j, word, ch, marks, markT) {
     const xg = X(t.tGrip), yg = Y(clamp(t.A[Math.max(0, Math.min(t.n - 1, Math.round((t.tGrip - t.t0) / t.dt)))] / t.Amax, 0, 1));
     g.strokeStyle = '#8b5cf6'; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(xg, yg); g.lineTo(xg, yb); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#8b5cf6'; g.beginPath(); g.arc(xg, yg, 5, 0, 2 * Math.PI); g.fill();
-    g.font = '600 11px system-ui'; g.textAlign = xg > W - 90 ? 'right' : 'left'; g.fillText('Schleifpunkt', xg + (xg > W - 90 ? -8 : 8), yg - 8);
   }
   if (markT != null) {                                               // genaue Stelle des Fehlers
     const xm = X(markT); g.strokeStyle = 'rgba(234,138,40,.95)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(xm, top); g.lineTo(xm, yb + 4); g.stroke(); g.setLineDash([]);
@@ -613,18 +707,20 @@ function drawPlot(t, j, word, ch, marks, markT) {
     const y0 = yb + 6, hh = 22; g.textAlign = 'center'; g.textBaseline = 'middle';
     let xPrev = -Infinity;
     ch.forEach((c, i) => {
-      g.font = '600 13px system-ui'; const need = g.measureText(c.label).width + 8;
-      const a = Math.max(X(clamp(c.t0, tMin, tMax)) + 1, xPrev + 2), b = Math.max(X(clamp(c.t1, tMin, tMax)) - 1, a + need); xPrev = b;
+      g.font = '600 13px system-ui'; let label = c.label; const a = Math.max(X(clamp(c.t0, tMin, tMax)) + 1, xPrev + 2);
+      if (c.syl > 0 && a + g.measureText(label).width + 8 > Math.max(W - padR, X(clamp(c.t1, tMin, tMax)))) label = 'Rest';
+      const b = Math.max(X(clamp(c.t1, tMin, tMax)) - 1, a + g.measureText(label).width + 8); xPrev = b;
       const hit = marks && marks.has(i);
       g.fillStyle = hit ? 'rgba(234,138,40,.55)' : col('--line'); g.beginPath(); g.roundRect ? g.roundRect(a, y0, b - a, hh, 5) : g.rect(a, y0, b - a, hh); g.fill();
-      g.fillStyle = col('--ink'); if (g.measureText(c.label).width < b - a - 2) g.fillText(c.label, (a + b) / 2, y0 + hh / 2 + 1);
+      g.fillStyle = col('--ink'); g.fillText(label, (a + b) / 2, y0 + hh / 2 + 1);
     });
     g.textBaseline = 'alphabetic';
   }
   g.fillStyle = col('--muted'); g.font = '11px system-ui'; g.textAlign = 'center';
   for (let s = 0; s <= tMax + 1e-6; s += 1) { g.textAlign = s === 0 ? 'left' : 'center'; g.fillText(s + ' s', X(s), H - 6); }
+  return (s) => X(clamp(s, tMin, tMax));                               // Zeit → x-Position (für die mitlaufende Linie)
 }
-window.addEventListener('resize', () => { if (lastResult && !$('screenFb').hidden) drawPlot(lastResult.t, lastResult.j, lastResult.word, lastResult.ch, lastResult.j.pass ? new Set() : lastResult.marks, lastResult.markT); });
+window.addEventListener('resize', () => { redraw(); if (cur) renderWord(); });
 
 // ---------- Übungsprotokoll: jeder Versuch lokal im Browser (IndexedDB), nichts verlässt das Gerät ----------
 let dbP = null, lastSave = null, curLogId = null, pendingRec = null;
@@ -661,12 +757,14 @@ function logPrepare(res, word) {   // Versuch nur im Speicher halten; in die Dat
   pendingRec = {
     ts: Date.now(), word: word.parts.join('|'), level: j.level || (j.pass ? 'gut' : 'nochmal'),
     hint: bad[0] ? TITLES[bad[0].key] || '' : '', text: bad.map((i) => i.text).join(' | '),
-    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
+    values: t.valid ? { start: t.tOn, slow: t.slowDur, rise: t.rise, air: t.airDur, inhale: t.inhaleDur, onset: t.onset ? t.onset.rate : null, gripLead: t.gripLead, gripDb: t.gripDb, startRel: p.startRel, endRel: p.endRel, slope: p.slope } : null,
     airCheck: !!j.airCheck, strict: $('strictness').value, forTherapist: true, audio: res.audio,
   };
   curLogId = null; logMarkReset(); $('markTher').disabled = false;
 }
-function logMarkReset() { const b = $('markTher'); b.classList.remove('on'); b.textContent = '☆ Speichern'; }
+function markUI(on) { const b = $('markTher'); b.classList.toggle('on', on); b.innerHTML = on ? '<i>★</i><span>Gespeichert</span>' : '<i>☆</i><span>Speichern</span>'; }
+const logMarkReset = () => markUI(false);
+const logCount = async () => { try { $('logCount').textContent = (await logAll()).filter((r) => r.forTherapist).length; } catch (e) { /* egal */ } };
 $('markTher').addEventListener('click', async () => {
   const b = $('markTher'); b.disabled = true;
   try {
@@ -675,29 +773,30 @@ $('markTher').addEventListener('click', async () => {
       const { audio, ...r } = pendingRec; r.wav = wavBytes(audio, ANALYSIS_SR);
       lastSave = tx('readwrite', (s) => s.add(r)); curLogId = await lastSave;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }
-      b.classList.add('on'); b.textContent = '★ Gespeichert';
+      markUI(true);
     } else {                                                          // wieder entfernen
       await logDel(curLogId); curLogId = null; logMarkReset();
     }
   } catch (e) { console.warn(e); showBanner('Versuch konnte nicht gespeichert werden (Speicher voll oder gesperrt).'); }
-  finally { b.disabled = false; }
+  finally { b.disabled = false; logCount(); }
 });
 // Einmal beim Start: alles löschen, was nicht ausdrücklich gespeichert wurde (ältere Versionen haben jeden Versuch abgelegt)
-async function logCleanup() { try { for (const r of await logAll()) if (!r.forTherapist) await logDel(r.id); } catch (e) { console.warn(e); } }
+async function logCleanup() { try { for (const r of await logAll()) if (!r.forTherapist) await logDel(r.id); } catch (e) { console.warn(e); } logCount(); }
 
 // Liste
 const two = (n) => String(n).padStart(2, '0');
 const dStr = (ts) => { const d = new Date(ts); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const tStr = (ts) => { const d = new Date(ts); return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
-const valsShort = (r) => r.values ? `Start ${fmt(r.values.start, 2)} s · Dehnung ${fmt(r.values.slow, 2)} s · Anstieg ${Math.round(r.values.rise * 1000)} ms` + (r.values.gripLead != null ? ` · Schleifpunkt ${fmt(r.values.gripLead, 2)} s` : '') + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
+const valsShort = (r) => r.values ? `Dehnung ${fmt(r.values.slow, 2)} s` + (r.values.onset != null ? ` · Einsatz ${Math.round(r.values.onset)} dB/s` : '') + (r.values.gripLead != null ? ` · Schleifpunkt ${fmt(r.values.gripLead, 2)} s` : '') + (r.airCheck && r.values.air != null ? ` · Luft ${fmt(r.values.air, 2)} s` : '') : 'keine auswertbare Stimme';
 let player = null;
+function stopPlay() { if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; } $('head').hidden = true; $('playBtn').textContent = '▶ Anhören'; }
 function play(r) {
-  if (player) { player.pause(); URL.revokeObjectURL(player.src); }
+  stopPlay();
   player = new Audio(URL.createObjectURL(new Blob([r.wav], { type: 'audio/wav' }))); player.play().catch((e) => showBanner('Abspielen nicht möglich: ' + e.message));
 }
 async function renderLog() {
   const list = (await logAll()).filter((r) => r.forTherapist).reverse();
-  $('logInfo').textContent = `${list.length} Versuche gespeichert. Gespeichert wird nur, was du nach dem Sprechen mit „☆ Speichern“ sicherst. Alles bleibt nur auf diesem Gerät.`;
+  $('logInfo').textContent = `${list.length} ${list.length === 1 ? "Versuch" : "Versuche"} gespeichert, nur auf diesem Gerät.`; logCount();
   const old = list.filter((r) => !r.exportedAt && Date.now() - r.ts > SETTINGS.LOG_EXPORT_WARN_DAYS * 864e5);
   $('logWarn').hidden = !old.length; $('logWarn').textContent = old.length ? `${old.length} gespeicherte Versuche sind älter als ${SETTINGS.LOG_EXPORT_WARN_DAYS} Tage und noch nicht exportiert. Jetzt als ZIP sichern, damit sie nicht verloren gehen.` : '';
   $('zipMake').disabled = !list.length; $('zipMake').textContent = `Alle als ZIP exportieren (${list.length})`;
@@ -718,7 +817,7 @@ async function renderLog() {
   if (list.length > 300) { const m = document.createElement('div'); m.className = 'small'; m.textContent = `… und ${list.length - 300} ältere`; box.append(m); }
 }
 $('openLog').addEventListener('click', () => { show('screenLog'); $('zipOut').hidden = true; renderLog(); });
-$('logBack').addEventListener('click', () => show('screenSet'));
+$('logBack').addEventListener('click', () => { show(practice); redraw(); });
 
 // ZIP (ohne Kompression, Audio lässt sich ohnehin kaum packen) mit CRC32
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -750,14 +849,14 @@ async function markExported() { const now = Date.now(); for (const id of zipIds)
 $('zipMake').addEventListener('click', async () => {
   const marked = (await logAll()).filter((r) => r.forTherapist); if (!marked.length) return; zipIds = marked.map((r) => r.id);
   const rows = [['Nr', 'Datei', 'Datum', 'Uhrzeit', 'Wort', 'Ergebnis', 'Hinweis', 'Alle Hinweise', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Luft-Check', 'Einatmen (s)', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Luft-Check', 'Einatmen (s)', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke Ende ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Einsatz (dB/s)', 'Strenge']];
   const files = [];
   marked.forEach((r, k) => {
     const d = new Date(r.ts), name = `${String(k + 1).padStart(3, '0')}_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}_${fileSafe(r.word.replace(/\|/g, ''))}.wav`;
     files.push({ name: 'aufnahmen/' + name, data: new Uint8Array(r.wav), date: d });
     const v = r.values || {};
     rows.push([k + 1, name, dStr(r.ts), tStr(r.ts), r.word.replace(/\|/g, ''), LEVEL_TEXT[r.level].replace(' ✓', ''), r.hint, r.text, num(v.start, 2), num(v.slow, 2), v.rise == null ? '' : Math.round(v.rise * 1000),
-      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.inhale, 2), num(v.gripLead, 2), num(v.gripDb, 1), num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), r.strict || '']);
+      num(v.air, 2), r.airCheck ? 'an' : 'aus', num(v.inhale, 2), num(v.gripLead, 2), num(v.gripDb, 1), num(v.startRel, 1), num(v.endRel, 1), num(v.slope, 1), num(v.onset, 0), r.strict || '']);
   });
   const csv = '﻿' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();
   files.push({ name: 'versuche.csv', data: new TextEncoder().encode(csv), date: now });
@@ -774,7 +873,7 @@ $('zipLink').addEventListener('click', () => { setTimeout(markExported, 500); })
 
 // ---------- Testmodus: Aufnahmen (z. B. vom Logopäden) mit Fehlerart markieren und prüfen, ob die Seite sie richtig erkennt ----------
 // Fehlerart → welche Meldung(en) als „erkannt“ zählen (korrekt = „Gut“, sonstiges = irgendein Fehler)
-const TEST_TYPES = [['korrekt', 'korrekt', null], ['luft', 'Luft vor dem Laut', ['airstart']], ['hart', 'harter Einsatz', ['hard']], ['kurz', 'zu kurz', ['fast', 'short']],
+const TEST_TYPES = [['korrekt', 'korrekt', null], ['luft', 'Luft vor dem Laut', ['airstart']], ['hart', 'harter Einsatz', ['hard', 'onset']], ['kurz', 'zu kurz', ['fast', 'short']],
   ['ganz', 'ganzes Wort gedehnt', ['whole', 'rest']], ['einatmen', 'Einatmen hörbar', ['inhale']], ['sonst', 'sonstiges', null]];
 const TT = Object.fromEntries(TEST_TYPES.map(([k, n, e]) => [k, { name: n, expect: e }]));
 let testItems = [], testCsvUrl = null;
@@ -784,7 +883,7 @@ function decodeToMono(arrayBuffer) {
     const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new Ctx(1, 1, ANALYSIS_SR);
     const done = (buf) => { const out = new Float32Array(buf.length);
       for (let c = 0; c < buf.numberOfChannels; c++) { const ch = buf.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += ch[i] / buf.numberOfChannels; }
-      resolve(out); };
+      resolve(highpass(out, ANALYSIS_SR, SETTINGS.REC_HIGHPASS_HZ)); };   // gleicher Filter wie am Mikrofon
     const p = ctx.decodeAudioData(arrayBuffer, done, reject); if (p && p.catch) p.catch(reject);
   });
 }
@@ -852,6 +951,7 @@ function suggestLimits(items) {
   const d = []; for (const lo of rng(0.5, 1.6, 0.1)) for (const hi of rng(2.0, 6.0, 0.25)) d.push({ set: { SLOW_MIN: lo, SLOW_MAX: hi }, dist: Math.abs(lo - base.SLOW_MIN) + Math.abs(hi - base.SLOW_MAX) / 4, txt: `${fmt(lo)}–${fmt(hi, 2)} s` });
   out.push(['Dehnungsbereich (SLOW_MIN–SLOW_MAX)', `${fmt(base.SLOW_MIN)}–${fmt(base.SLOW_MAX, 2)} s`, search(d)]);
   out.push(['START_HARD_DB', `${fmt(base.START_HARD_DB)} dB`, search(rng(1, 12, 0.5).map((v) => ({ set: { START_HARD_DB: v }, dist: Math.abs(v - base.START_HARD_DB), txt: `${fmt(v)} dB` })))]);
+  out.push(['ONSET_FULL_DB', base.ONSET_FULL_DB == null ? 'aus' : `${fmt(base.ONSET_FULL_DB)} dB`, search(rng(-6, 1, 0.5).map((v) => ({ set: { ONSET_FULL_DB: v }, dist: Math.abs(v - (base.ONSET_FULL_DB || 0)), txt: `${fmt(v)} dB` })))]);
   out.push(['AIR_MIN_SEC', `${fmt(base.AIR_MIN_SEC, 2)} s`, search(rng(0.1, 0.8, 0.05).map((v) => ({ set: { AIR_MIN_SEC: v }, dist: Math.abs(v - base.AIR_MIN_SEC), txt: `${fmt(v, 2)} s` })))]);
   return { cur, rows: out };
 }
@@ -886,10 +986,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 $('testCsv').addEventListener('click', () => {
   const done = testItems.filter((it) => it.res); if (!done.length) { $('testSummary').textContent = 'Erst „Auswerten“ tippen.'; return; }
   const rows = [['Nr', 'Name', 'Datum', 'Wort', 'Fehlerart (Soll)', 'Seite: Ergebnis', 'Erkannt', 'Gemeldete Fehler', 'Start (s)', 'Dehnung erster Laut (s)', 'Anstiegszeit (ms)',
-    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Strenge']];
+    'Luft vor der Stimme (s)', 'Einatmen (s)', 'Luft-Check', 'Schleifpunkt nach (s)', 'Anstieg am Schleifpunkt (dB/50 ms)', 'Lautstärke Anfang ggü. Mitte (dB)', 'Lautstärke-Anstieg (dB/s)', 'Einsatz (dB/s)', 'Strenge']];
   done.forEach((it, k) => { const t = it.res.t, j = it.res.j, p = (t.valid && t.profile) || {};
     rows.push([k + 1, it.name, dStr(it.ts), it.word.replace(/\|/g, ''), it.label ? TT[it.label].name : '', LEVEL_TEXT[j.level].replace(' ✓', ''), it.label ? (testRecognized(it) ? 'ja' : 'nein') : '',
-      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(t.gripLead, 2), num(t.gripDb, 1), num(p.startRel, 1), num(p.slope, 1), $('strictness').value]); });
+      reported(j), t.valid ? num(t.tOn, 2) : '', t.valid ? num(t.slowDur, 2) : '', t.valid ? Math.round(t.rise * 1000) : '', num(t.airDur, 2), num(t.inhaleDur, 2), j.airCheck ? 'an' : 'aus', num(t.gripLead, 2), num(t.gripDb, 1), num(p.startRel, 1), num(p.slope, 1), num(t.onset && t.onset.rate, 0), $('strictness').value]); });
   if (lastSuggest) { rows.push([]); rows.push(['Grenzwert-Vorschlag', 'jetzt', 'Vorschlag', 'korrekte gut', 'fehlerhafte nicht gut']);
     lastSuggest.rows.forEach(([nm, now, b]) => rows.push([nm, now, b.c.txt, `${b.s.cOk}/${b.s.cN}`, `${b.s.fOk}/${b.s.fN}`])); }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n', now = new Date();
@@ -900,7 +1000,7 @@ $('testClear').addEventListener('click', async () => { if (!testItems.length || 
 
 // ---------- Einstellungen ----------
 $('gear').addEventListener('click', () => { $('wordsText').value = store.get('dehn_words', WORDS_DEFAULT); show('screenSet'); });
-$('back').addEventListener('click', () => show('screenMain'));
+$('back').addEventListener('click', () => { show(practice); redraw(); });
 $('saveWords').addEventListener('click', () => { saveWordsText($('wordsText').value); loadWords(); deck = []; nextWord(); });
 $('resetWords').addEventListener('click', () => { store.del('dehn_words'); $('wordsText').value = WORDS_DEFAULT; loadWords(); deck = []; });
 $('shuffle').addEventListener('change', () => { deck = []; });

@@ -2,7 +2,7 @@
 
 > Übergangsweise liegt der Quellcode auch hier unter `quellcode/` (statt `stottertherapie/quellcode/`), bis das private Repo `jan-gege/dehnuebung` erreichbar ist.
 
-Stand: 03.12.2026: Luft-Check, Einatmen-Erkennung, Schleifpunkt, Übungsprotokoll (nur manuell gespeichert), Testmodus für Logopäden-Aufnahmen, Home-Bildschirm-App, Live-Graph, strengere Bewertung, 185 Wörter.
+Stand: 23.12.2026: neue Oberfläche mit fester Fußleiste (Speichern · Aufnehmen · Nächstes Wort), Kriterienzeile, eigener Versuch anhörbar, 369 Wörter, Auswertung neu geeicht (Einsatz, Rest, Stimmaussetzer), gleicher 60-Hz-Filter für Mikrofon, Dateien und CD-Vorlagen.
 
 ## 1. Worum es geht
 
@@ -31,7 +31,7 @@ In einer neuen Cloud-Session beide Repos mit `add_repo` (access `push`) anhänge
 
 ```
 stottertherapie/
-  index.html                  fertige Seite (eine Datei, ca. 112 KB, ohne externe Abhängigkeiten)
+  index.html                  fertige Seite (eine Datei, ca. 140 KB, ohne externe Abhängigkeiten)
   manifest.webmanifest, apple-touch-icon.png, icon-192.png, icon-512.png   Home-Bildschirm-App (aus mkicons.py)
   UEBERGABE.md                diese Datei
   quellcode/
@@ -40,7 +40,7 @@ stottertherapie/
     build/build.py            setzt template2.html + core2.js + refwords.json zusammen → ../../index.html
     build/mkicons.py          zeichnet die Icons (Pillow) und schreibt manifest.webmanifest nach ../../
     t/core2.js                Analyse-Kern (zwischen "// ==== CORE START" und "// ==== CORE END")
-    t/setdef.js               SETTINGS/LIMITS für Node-Tests (muss zu den Werten im Template passen!)
+    t/setdef.js               liest SETTINGS/LIMITS direkt aus template2.html (keine doppelte Pflege mehr)
     t/ref.js                  lädt core2.js in Node (inkl. wordPhones) und die CD-Audios (silben.f32/antwort.f32, NICHT im Repo) + segs.json
     t/segs.json               Zeitabschnitte (Start/Ende in s) der einzelnen Beispiele auf den zwei CD-Tracks
     t/genref.js               misst die CD-Beispiele → ../build/refwords.json
@@ -57,15 +57,17 @@ stottertherapie/
     t/e2e12.js                Playwright: Testmodus (Mikrofon, Upload von t/testset/ + syn_*.wav, Fehlerarten, Vorschlag, CSV)
     t/e2e13.js                Playwright (iPhone 13): Home-Bildschirm-Hinweis, Manifest/Icons, Export-Warnung, „normal“ nur 1 Fehler
     t/e2e14.js                Playwright: Aufräumen alter Versuche, ☆ Speichern/Entfernen, Live-Graph, neue Wortliste ersetzt alte Standardliste (braucht t/oldwords.txt, wird aus git erzeugt, nicht im Repo)
+    t/mikrofon.js             alle CD-Beispiele über den Mikrofonweg statt aus der Datei (hat am 23.12.2026 die Fehleichung aufgedeckt)
+    t/sammlung/               große Prüfsammlung: resyn.py (baut sie), auswerten.sh/.js (Tabelle je Fehlerart), siehe Abschnitt 14b
     t/.gitignore              *.f32, *.wav, *.png, *.zip, *.csv, testset
 ```
 
-**Wichtig:** Die Analyse-Funktionen gibt es nur einmal, in `core2.js`. `build.py` kopiert sie in die Seite und entfernt dabei nur die alte Funktion `spectrogram`. SETTINGS und LIMITS stehen doppelt: im Template (zählt für die Seite) und in `setdef.js` (zählt für die Node-Tests). Bei Änderungen beide anpassen.
+**Wichtig:** Die Analyse-Funktionen gibt es nur einmal, in `core2.js`. `build.py` kopiert sie in die Seite und entfernt dabei nur die alte Funktion `spectrogram`. SETTINGS und LIMITS stehen nur noch im Template; `setdef.js` liest sie von dort.
 
 ## 5. Aufbau von index.html (Reihenfolge im Script)
 
-1. `WORDS_DEFAULT`: 185 Wörter in Gruppen (CD-Silben und CD-Wörter, dann nach Anfangslaut: Vokal / m n l r w j s / b d g / p t k / f sch s h z, lange Wörter, wenige Einsilber; alle 26 Anfangsbuchstaben); `#` = Überschrift, `|` = Silbengrenze, z. B. `Ber|lin`.
-2. `REF_WORDS`: Inhalt von refwords.json, pro CD-Wort `slowDur, voiced, start, end, slope, air, curve`.
+1. `WORDS_DEFAULT`: 369 Wörter in Gruppen (CD-Silben und CD-Wörter, dann nach Anfangslaut, eigene Gruppe c/x/y, lange Wörter, Einsilber; alle 26 Anfangsbuchstaben); `#` = Überschrift, `|` = Silbengrenze, z. B. `Ber|lin`. Silbentrennung mit pyphen (de_DE) gegengeprüft.
+2. `REF_WORDS`: Inhalt von refwords.json, pro CD-Wort `slowDur, voiced, start, end, slope, onset, air, curve`.
 3. `LIMITS` (Stufe „streng“, Standard), `LIMITS_NORMAL` (nachsichtiger, überschreibt einzelne Werte), `applyStrictness(mode)`.
 4. `SETTINGS`: Messung, Aufnahme, Protokoll.
 5. Analyse-Kern aus `core2.js`.
@@ -73,10 +75,12 @@ stottertherapie/
 
 ### Ablauf für den Nutzer
 
-- **Hauptseite:** ein zufälliges Wort. Darüber die Chips „Silben“ (zeigt Silben, erste Silbe blau), „Luft-Check“ (pro Wort), „Live“ (Live-Graph beim Sprechen, `localStorage['dehn_live']`) und ⚙. Unten der große Knopf „● Sprechen“.
-- Nur der **allererste** Versuch braucht einen Tipp auf „Sprechen“. „Nochmal versuchen“, „Noch einmal“, „Nächstes Wort“ und „Überspringen“ starten die Aufnahme sofort.
-- **Rückmeldeseite:** Stufe **Gut ✓ / Fast / Nochmal** mit Titel des wichtigsten Fehlers, einem konkreten Hinweis samt Stelle im Wort, dem Graph und der Messwertzeile („Start … · Dehnung … · Anstieg … ms · Luft … s“), dazu „☆ Speichern“. Es geht nie automatisch weiter.
-- **Strenge „normal“:** nur der wichtigste Fehler (Text und Markierung im Graph). „Außerdem: …“ mit 2 weiteren Fehlern gibt es nur in „streng“.
+- **Kopfzeile** (Übungs- und Ergebnisseite): „Silben“, „Luft-Check“ (pro Wort), „Live“; blau = an. Rechts ★ mit Anzahl (gespeicherte Versuche) und ⚙.
+- **Fußleiste `#dock`** (auf beiden Seiten an derselben Stelle): links `#markTher` „☆ Speichern / ★ Gespeichert“ (nur auf der Ergebnisseite sichtbar), Mitte der runde Knopf `#rec`, rechts `#next` „Nächstes Wort“. Darüber `#status` (sagt, was gerade passiert). Unter dem Knopf `#recCap` (sagt, was ein Tipp bewirkt): Sprechen / Nochmal / Moment / Abbrechen / Fertig. Der Pegel ist ein Ring um den Knopf (`--lvl`).
+- Nach einem Versuch starten „Nochmal“ und „Nächstes Wort“ die Aufnahme sofort. „Nächstes Wort“ vor dem ersten Versuch blättert nur; mitten in der Aufnahme bricht es ab und nimmt gleich das neue Wort auf.
+- **Ergebnisseite:** Stufe **Gut ✓ / Fast / Nochmal**, ein Satz (was war, was tun, ohne Zahlen), Kriterienzeile `#crit` (Einsatz, Dauer, Lauter, Stimme, Rest, Luft; ✓ passt, ! fast, ✗ nochmal; Antippen zeigt den Satz dazu), Graph, „▶ Anhören“ mit mitlaufender Linie, eingeklappt „Messwerte“ (du / gut).
+- `#fbNote`: „Besser als eben: … passt jetzt“ (Vergleich mit dem vorigen Versuch desselben Worts), Hinweis bei Übersteuerung (`CLIP_*`) oder lauter Umgebung (`NOISY_SNR_DB` 28).
+- **Strenge „normal“:** nur der wichtigste Fehler (Satz und Markierung im Graph), keine Kriterienzeile.
 - **iPhone in Safari (nicht als App):** einmalig ein Hinweis „Zum Home-Bildschirm“ (`#a2hs`, Merker `dehn_a2hs`).
 
 ## 6. Aufnahme (startRecording / finishRecording)
@@ -89,8 +93,8 @@ stottertherapie/
   - `arm` bis `REC_ARM_MS` = 950 ms: misst das Grundrauschen (Median der dB-Werte > −100).
   - `listen`: Stimme, sobald 150 ms lang mehr als `REC_VOICE_DB` = 10 dB über dem Grundrauschen.
   - `speak`: Stopp nach `REC_SILENCE_MS` = 1200 ms Stille (unter Grundrauschen + `REC_SILENCE_DB` = 9 dB), wenn insgesamt mindestens `REC_MIN_VOICE_MS` = 500 ms Stimme da war, sonst zurück zu `listen`. Kurze Geräusche setzen den Stille-Zähler nur teilweise zurück (`silenceMs − 3·dt`). Spätestens nach `REC_MAX_SPEAK_MS` = 8000 ms ist Schluss. Antippen beendet sofort.
-- Danach Resampling auf 22050 Hz (`ANALYSIS_SR`) mit OfflineAudioContext, dann `evaluateRecording`, `showResult` und `logSave`.
-- **Zwei Bedienstellen:** `RU` ist `UI_MAIN` (Knopf `#rec`, `#status`, `#meter`) oder `UI_TEST` (Knopf `#testRec`, `#testStatus`, `#testMeter`). `show()` schaltet um und bricht dabei eine laufende Aufnahme ab. `rec.mode === 'test'` heißt: nur speichern (`testFromRecording`), nicht bewerten. Klick-Logik in `recClick()`.
+- Danach Resampling auf 22050 Hz (`ANALYSIS_SR`) mit OfflineAudioContext, dann `evaluateRecording`, `showResult` und `logPrepare`.
+- **Zwei Bedienstellen:** `RU` ist `UI_MAIN` (Knopf `#rec`, `#status`, Pegelring) oder `UI_TEST` (Knopf `#testRec`, `#testStatus`, `#testMeter`). `show()` schaltet um und bricht dabei eine laufende Aufnahme ab. `rec.mode === 'test'` heißt: nur speichern (`testFromRecording`), nicht bewerten. Klick-Logik in `recClick()`.
 
 ## 7. Auswertung
 
@@ -99,10 +103,12 @@ stottertherapie/
 1. `normalizePeak`: auf den 99,5-%-Spitzenwert der 10-ms-RMS normieren (Ziel 0,3).
 2. `ref` = die ersten `NOISE_REF_SEC` = 0,5 s als Bezug für das Grundrauschen.
 3. `findWordRegion`: findet das Wort in der Aufnahme. 10-ms-Hüllkurve, 50 ms geglättet, Boden = 10-%-Perzentil. Hysterese: Start bei Boden + 14 dB, halten bei + 8 dB. Ränder werden bis + 5 dB erweitert (höchstens 1,5 s), Lücken bis 0,4 s überbrückt, Mindestlänge 0,2 s, 0,3 s Rand. Alles außerhalb wird weggeschnitten (Klopfen, Räuspern, Geräusche).
-4. `analyzeTake(Ausschnitt, 22050, SETTINGS, ref)`, dann `judge(t, {...word, airCheck: airOn(word)}, LIMITS)`.
+4. `analyzeTake(Ausschnitt, 22050, SETTINGS, ref, Silbenzahl)`, dann `judge(t, {...word, airCheck: airOn(word)}, LIMITS)`.
 5. Rückgabe `{t, j, audio}`; `audio` ist der rohe (nicht normierte) Wortausschnitt fürs Protokoll.
 
 ### analyzeTake (core2.js)
+
+- **Gleicher Filter überall (23.12.2026):** `highpass()` rechnet den 60-Hz-Hochpass der Mikrofonkette nach und läuft auch über hochgeladene Dateien und die CD-Vorlagen. Vorher waren die Vorlagen ungefiltert (tiefes Rumpeln auf der CD), dadurch wichen Einsatz-Tempo und Aussetzer vom Mikrofonweg ab.
 
 - **Rahmen:** 512 Samples, Hop 5 ms, Hann-Fenster, eigene FFT. 16 logarithmische Bänder von 100 bis 8000 Hz. `env` = Rahmen-RMS in dB.
 - **Grundrauschen:** Median der Ref-Rahmen, sofern plausibel (≤ 20-%-Perzentil + 3 dB), sonst 5-%-Perzentil. Dazu ein Rausch-Spektrum pro Band. Ist der Abstand Spitze − Rauschen unter `MIN_SNR_DB` = 12, ist die Aufnahme ungültig („quiet“).
@@ -129,6 +135,11 @@ stottertherapie/
   4. **Einatmen statt Luft (neu):** Liegt im Rauschen in den letzten `INHALE_DIP_WINDOW_SEC` = 0,3 s vor der Stimme ein Pegeleinbruch von mindestens `INHALE_DIP_DB` = 6 dB gegenüber dem Median davor (über 3 Rahmen geglättet), ist das Rauschen davor Einatmen: `inhaleDur`, `tInhale`. Die Luft zählt dann erst ab dem Einbruch. Physikalische Idee: Beim Wechsel von Ein- zu Ausatmen stoppt der Luftstrom kurz.
   5. **Einatmen mit Pause:** Endet ein Rauschen ohne Tonhöhe (stimmhaft < 30 %), mindestens `INHALE_MIN_SEC` = 0,15 s lang, höchstens `INHALE_GAP_MAX_SEC` = 0,5 s vor Luft/Stimme, gilt es ebenfalls als Einatmen.
   6. `airDur = tVoice − tAir`.
+- **Einsatz (`onset.rate`, `onset.at`):** steilster Pegelanstieg über `ONSET_SPAN_SEC` 0,1 s rund um den Stimmbeginn in dB/s; gezählt werden nur die oberen `ONSET_RANGE_DB` 20 dB. CD gedehnt 86–209, Milch 237.
+- **Lauter werden (`slopeLate`):** wie `slope`, aber erst ab `SLOPE_SKIP_SEC` 0,35 s nach Beginn, damit der weiche Einsatz selbst nicht schon als „wird lauter“ zählt.
+- **Rest des Wortes (`tailLen`, `tailFlux`):** Länge und Stärke des schnellen Klangwechsels (25-ms-Median ≥ `TAIL_EDGE_FLUX` 115 dB/s) in den letzten 0,8 s. Bei mehrsilbigen Wörtern rückt `iSlowEnd` bis dorthin vor, wenn der Rest früher beginnt, als der 0,4-s-Median zeigt.
+- **Stimmaussetzer (`breakMax`):** Stimmhaftigkeit unter 80 % des üblichen Werts der Aufnahme (`BREAK_R_FRACTION`), Inseln unter 60 ms zählen nicht als Stimme. Geprüft erst ab `BREAK_SKIP_SEC` 0,5 s (davor liegt das natürlich stimmlose „r“ in Fra/Pro/Dra).
+- **Tonhöhe:** Messfehler um genau eine Oktave werden zurückgerechnet, sonst galten sie als Tonsprung.
 - **Schleifpunkt (`tGrip`, `gripLead`, `gripDb`), seit 29.11.2026:** der Moment, in dem die Stimme „greift“, wie der Schleifpunkt der Kupplung. Aus der Therapie: erst ganz langsam und leise den Laut ansetzen, dann greift die Stimme; das ist wichtig.
   - `tGrip`: erster Rahmen ab `tAir`/`tVoice`, an dem der Pegel 30 ms lang höchstens `GRIP_BELOW_DB` = 10 dB unter dem Pegel der Dehnung liegt (Median von 30–80 % der Strecke Stimme bis Dehnungsende). Gesucht wird höchstens `GRIP_WINDOW_SEC` = 1,5 s nach Stimmeinsatz.
   - `gripLead = tGrip − tVoice`: wie lange vorher leise angesetzt wurde; Luft davor zählt nicht.
@@ -148,12 +159,13 @@ stottertherapie/
 | `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,6 (vor 03.12.2026: 0,5) | major |
 | `short` | slowDur < min(`SHORT_MIN_SEC` 0,8; lo), nur wenn `SHORT_HINT` (seit 03.12.2026 wieder an, aber mit 0,8 s statt 1,0 s). Verlauf: 29.11. aus, weil gut prolongierte Versuche zu oft „zu kurz“ bekamen; 03.12. wieder an, weil mittelmäßige Versuche „sehr gut“ bekamen. Text „Etwas kurz gedehnt (x s). Für „Gut“ mindestens 0,8 s.“ | minor |
 | `long` | slowDur > hi | minor |
-| `rest` | mehrsilbig: restDur < `REST_MIN_SEC` 0,25·(Silben−1) oder restFlux < `REST_FLUX_MIN` 45 | major |
-| `restslow` | Rest pro Silbe > `REST_SYL_MAX_SEC` 0,9 | minor |
+| `rest` | mehrsilbig: (tailLen < `REST_TAIL_MIN_SEC` 0,05 s und restDur < `REST_MIN_SEC` 0,2 s und tailFlux < `REST_TAIL_FLUX` 125) oder (restFlux < 45 bei restDur > 0,3 s). Bis 23.12.2026 galt 0,25 s je Silbe; das meldete bei zügig gesprochenem Rest in über der Hälfte der Fälle falsch „Rest fehlt“. | major |
+| `restslow` | Rest pro Silbe > 0,9 s, oder Rest > 0,8 s + 0,22 s je weiterer Silbe bei restFlux < 90 | minor |
 | `break` | Pause ≥ `BREAK_FAIL_SEC` 0,5 s | major |
-| `hard` | startRel > `START_HARD_DB` 3,5 | major |
-| `fade` | endRel < −3 und slope < −2 | minor |
-| `flat` | slope < `SLOPE_MIN` 2,5 dB/s (vorher 1,0; CD min 3,1; in „normal“ aus) | minor |
+| `hard` | startRel > `START_HARD_DB` 3,5; oder schlagartig (Einsatz > `ONSET_RATE` 150 dB/s bzw. 110 % der eigenen Vorlage) und startRel > `ONSET_HARD_DB` 1,0. Bei Verschlusslaut + Vokal am Anfang (`stopStart`, z. B. Ber-, Ta-) zählt nur die erste Bedingung. | major |
+| `onset` | schlagartig und startRel > `ONSET_FULL_DB` −0,3 (in „normal“ aus) | minor |
+| `fade` | slopeLate < −2, oder endRel < −3 und slope < −2 | minor |
+| `flat` | slopeLate < `SLOPE_MIN` 1,8 dB/s (CD min 3,2; in „normal“ aus) | minor |
 | `pitch` | Sprünge > 0 oder Wackeln > 0,16 Halbtöne (vorher 0,18; CD max 0,14) | minor |
 | `air` | Tonhöhe sackt ab, drift < −4,5 Halbtöne (vorher −5,5; CD min −3,7) („Luft wird knapp“) | minor |
 | `voicebreak` | breakMax > 0,2 s | major |
@@ -168,17 +180,18 @@ stottertherapie/
 
 ## 8. Rückmeldung (showResult)
 
-- **Titel** aus `TITLES[key]`, Text = erster Fehler, dazu „Stelle: …“ aus `issueWhere` und „Außerdem: …“ (2 weitere).
+- **Satz** = Text des wichtigsten Fehlers. `TITLES[key]` nur noch für Liste, CSV und Testmodus. `CRITERIA` ordnet die Fehler den Feldern der Kriterienzeile zu.
 - **Laut-/Silbenzeile (`buildChunks`):**
   - `wordPhones(text)` ist eine grobe regelbasierte deutsche Graphem→Laut-Umsetzung mit Klassen: V Vokal, N m/n/ng, L l, R r, Z stimmhafter Reibelaut (w, j, s vor Vokal), F stimmlos (f, s, sch, ch), H h, P p/t/k, B b/d/g.
   - `alignWord` ordnet die Laute per DP den Merkmalen der Aufnahme zu.
   - Verlässlich sind nur Rauschlaute, Verschlusslaute und die Grenze gedehnte Silbe / Rest. Vokale, l, r, m, n werden zu Blöcken zusammengefasst (z. B. „ra“). Bei geringer Sicherheit (conf < 0,6) gibt es nur Silbenblöcke.
 - **`issueWhere`** bestimmt die markierten Blöcke und die Zeit für die orange Strichlinie. `airstart` = „vor ‚Mu‘“ bei `tAir`.
-- **`drawPlot`** (Canvas):
+- Der Rest des Wortes ist nur noch **ein** Kästchen (die Aufteilung auf Silben war geschätzt); passt das Wort nicht hinein, steht dort „Rest“.
+- **`drawPlot`** (Canvas, gibt die Umrechnung Zeit → x für die mitlaufende Linie zurück):
   - Blau: eigene Lautstärkekurve.
   - Grün gefüllt: Zielkurve aus `targetCurve`. Sie beginnt leise und steigt mit `ref.slope` (begrenzt auf 3–8, sonst 5 dB/s) bis zur Zieldauer an, dann folgt ein kurzer Abfall.
   - Senkrechte Linien „Start“ und „Ende Dehnung“ (Ende nur bei slowDur ≥ 0,3 s); die Achse beginnt bei 0 s am Anfang des Ausschnitts.
-  - Violetter Punkt mit gestrichelter Linie „Schleifpunkt“ bei `tGrip` (auch in der Legende); in der Messwertzeile „Schleifpunkt nach x s“.
+  - Violetter Punkt mit gestrichelter Linie „Schleifpunkt“ bei `tGrip` (auch in der Legende); Zeit dazu unter „Messwerte“.
   - Bei `airstart`-Fehler ein orange gefülltes Feld „Luft“ von `tAir` bis `tVoice`, bei `inhale` ein graues Feld „Einatmen“.
   - Darunter die Laut-/Silbenzeile, Fehlerblöcke orange.
 
@@ -187,14 +200,14 @@ stottertherapie/
 - Zwei MP3-Tracks einer Übungs-CD: Track „Silben mit zwei Mitlauten“ und Track „Antwort mit einem Wort“.
 - Umgewandelt mit `ffmpeg -i X.mp3 -ac 1 -ar 22050 -f f32le silben.f32` bzw. `antwort.f32`. **Nicht im Repo** (Urheberrecht). Für refpass, genref und mktestset müssen sie neu bereitgestellt werden.
 - `segs.json` = automatisch gefundene Abschnitte. Genutzte Indizes: silben 5 Fra, 7 Pro, 9 Krie, 11 Bla, 13 Glei, 16 Tra, 18 Frei, 20 Bru, 22 Dra, 24 Flo, 26 Schlie, 28 Gra, 30 Troll; antwort 3 Berlin, 6 Milch; „zwei“ = antwort 29,66–33,30 s. Ungerade Indizes ab 15 auf „silben“ sind normal schnell gesprochen (Negativbeispiele).
-- Gemessen: Dehnung 1,5–2,5 s, normale Silben 0,53–0,82 s, Luft vor der Stimme 0,00–0,07 s.
+- Gemessen (mit 60-Hz-Filter): Dehnung 1,7–3,0 s, normale Silben 0,53–0,82 s, Einsatz 86–237 dB/s.
 
 ## 10. Luft-Check pro Wort
 
 - Standard aus dem ersten Laut: an, wenn `wordPhones(text)[0].c` in `SETTINGS.AIR_START_CLASSES` = `'VNLRZ'` liegt (Vokal, m/n, l, r, w/j/stimmhaftes s).
-- b/d/g sind standardmäßig aus, weil der Verschluss sonst als Luft gemessen würde. Von der Standardliste sind 44 Wörter an.
+- b/d/g sind standardmäßig aus, weil der Verschluss sonst als Luft gemessen würde. 
 - Eigene Wahl in `localStorage['dehn_air']` = `{"Wort": true|false}`. Entspricht die Wahl dem Standard, wird der Eintrag gelöscht.
-- Chip „Luft-Check ✓“ = an. Die Messwertzeile zeigt „Luft x s“ nur, wenn der Check an ist.
+- Chip „Luft-Check“ blau = an. „Luft vor der Stimme“ steht nur dann unter „Messwerte“.
 
 ## 11. Übungsprotokoll
 
@@ -202,19 +215,19 @@ stottertherapie/
 - **Ein Datensatz:**
   ```js
   { ts, word: 'Ber|lin', level: 'gut'|'fast'|'nochmal', hint: 'Titel', text: 'alle Fehlertexte mit |',
-    values: { start, slow, rise, air, inhale, gripLead, gripDb, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
+    values: { start, slow, rise, air, inhale, onset, gripLead, gripDb, startRel, endRel, slope } | null, airCheck, strict: 'streng'|'normal',
     forTherapist: true, exportedAt?: Zeitstempel, wav: ArrayBuffer }
   ```
 - **Audio:** `wav` ist eine WAV-Datei mit 16 Bit, mono, 22050 Hz, Wortausschnitt mit Spitze auf 0,9 normiert (`wavBytes`). Bewusst ein ArrayBuffer statt Blob, weil das in Safari zuverlässiger ist.
 - **Wann gespeichert wird (seit 03.12.2026):** nur, wenn man auf der Rückmeldeseite „☆ Speichern“ tippt. `finishRecording` ruft `logPrepare` auf, das den Versuch nur in `pendingRec` (Speicher) hält, samt rohem Audio; die WAV wird erst beim Speichern erzeugt. Nochmal tippen („★ Gespeichert“) löscht ihn wieder. Testmodus-Dateien landen im eigenen Store `tests`.
 - **Aufräumen und Speicherschutz:** Nach dem Speichern `navigator.storage.persist()`. Beim Start löscht `logCleanup()` alle Einträge mit `forTherapist: false` (Überbleibsel älterer Versionen, die jeden Versuch automatisch abgelegt haben). `LOG_KEEP_UNMARKED` gibt es nicht mehr.
-- **Rückmeldeseite:** Chip `#markTher` „☆ Speichern“ / „★ Gespeichert“ (`curLogId` = id nach dem Speichern, sonst null).
-- **Bildschirm `screenLog`** (⚙ → Übungsprotokoll):
+- **Ergebnisseite:** Knopf `#markTher` in der Fußleiste (`curLogId` = id nach dem Speichern, sonst null); die Zahl neben ★ zählt mit.
+- **Bildschirm `screenLog`** (★ in der Kopfzeile):
   - Info-Zeile (Anzahl gespeicherter Versuche).
   - Liste der neuesten 300 mit ▶ (Audio-Element mit Blob-URL) und ✕ (mit Rückfrage).
 - **ZIP-Export:** eigener ZIP-Schreiber `makeZip` ohne Kompression (STORE) mit CRC32, UTF-8-Flag (0x0800) und DOS-Zeitstempeln. Inhalt:
   - `aufnahmen/NNN_JJJJ-MM-TT_hh-mm-ss_Wort.wav` (Umlaute → ae/oe/ue/ss)
-  - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Einatmen (s); Schleifpunkt nach (s); Anstieg am Schleifpunkt (dB/50 ms); Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Strenge
+  - `versuche.csv`: UTF-8 mit BOM, `;` als Trenner, Dezimalkomma, CRLF. Spalten: Nr; Datei; Datum; Uhrzeit; Wort; Ergebnis; Hinweis; Alle Hinweise; Start (s); Dehnung erster Laut (s); Anstiegszeit (ms); Luft vor der Stimme (s); Luft-Check; Einatmen (s); Schleifpunkt nach (s); Anstieg am Schleifpunkt (dB/50 ms); Lautstärke Anfang ggü. Mitte (dB); Lautstärke Ende ggü. Mitte (dB); Lautstärke-Anstieg (dB/s); Einsatz (dB/s); Strenge
 - **Herunterladen und Teilen:** Nach „Alle als ZIP exportieren“ erscheinen ein echter Link „ZIP speichern“ (`<a download>`, damit iOS den Tipp als Nutzeraktion zählt) und, falls `navigator.canShare({files})`, ein Knopf „Teilen …“ (`navigator.share`). Dateiname: `Dehnuebung_Logopaede_JJJJ-MM-TT.zip`.
 - **Export merken:** Tipp auf „ZIP speichern“ oder erfolgreiches Teilen setzt `exportedAt` bei allen exportierten Versuchen (`markExported`).
 - **Warnung im Protokoll (`#logWarn`):** gespeicherte Versuche ohne `exportedAt`, älter als `LOG_EXPORT_WARN_DAYS` = 5 Tage.
@@ -229,7 +242,7 @@ stottertherapie/
 |---|---|
 | korrekt | Stufe „gut“ |
 | Luft vor dem Laut | Meldung `airstart` |
-| harter Einsatz | `hard` |
+| harter Einsatz | `hard` oder `onset` |
 | zu kurz | `fast` oder `short` |
 | ganzes Wort gedehnt | `whole` oder `rest` |
 | Einatmen hörbar | `inhale` |
@@ -241,10 +254,11 @@ stottertherapie/
 - **Grenzwert-Vorschlag (nur Anzeige, `suggestLimits`):** Für jeden Wert einzeln (die anderen bleiben gleich) wird ein Raster durchprobiert, jeweils mit `judge(t, word, LIMITS-Kopie)` auf den gespeicherten Messungen:
   - Dehnungsbereich: SLOW_MIN 0,5–1,6 s (Schritt 0,1) × SLOW_MAX 2,0–6,0 s (Schritt 0,25)
   - START_HARD_DB: 1–12 dB (Schritt 0,5)
+  - ONSET_FULL_DB: −6 bis 1 dB (Schritt 0,5)
   - AIR_MIN_SEC: 0,1–0,8 s (Schritt 0,05)
 
   Bewertet wird zuerst nach „alle korrekten gut“, dann „möglichst viele fehlerhafte nicht gut“, dann „genaue Fehlerart“; bei Gleichstand gewinnt der Wert, der am nächsten am jetzigen liegt. Erst ab mindestens einer korrekten und einer fehlerhaften Aufnahme. Wird nie automatisch übernommen. Bei wenigen Aufnahmen kann der Vorschlag überangepasst sein.
-- **CSV-Export** (`#testCsv` → Link „CSV speichern“): UTF-8 mit BOM, `;` als Trenner, Dezimalkomma. Spalten: Nr; Name; Datum; Wort; Fehlerart (Soll); Seite: Ergebnis; Erkannt; Gemeldete Fehler; Start; Dehnung; Anstieg (ms); Luft; Einatmen; Luft-Check; Schleifpunkt nach; Anstieg am Schleifpunkt; Lautstärke Anfang; Lautstärke-Anstieg; Strenge. Darunter die Vorschlagstabelle.
+- **CSV-Export** (`#testCsv` → Link „CSV speichern“): UTF-8 mit BOM, `;` als Trenner, Dezimalkomma. Spalten: Nr; Name; Datum; Wort; Fehlerart (Soll); Seite: Ergebnis; Erkannt; Gemeldete Fehler; Start; Dehnung; Anstieg (ms); Luft; Einatmen; Luft-Check; Schleifpunkt nach; Anstieg am Schleifpunkt; Lautstärke Anfang; Lautstärke-Anstieg; Einsatz; Strenge. Darunter die Vorschlagstabelle.
 
 ## 12b. Home-Bildschirm-App (iPhone-Datenverlust)
 
@@ -271,11 +285,12 @@ node e2e11.js syn_air Mut          # Luft-Check, Protokoll, ZIP
 node mktestset.js && node e2e12.js # Testmodus
 node e2e13.js                      # Home-Bildschirm, Export-Warnung, „normal“
 node e2e14.js syn_good Mut         # nur manuell speichern, Aufräumen, Live-Graph, neue Wortliste
+for k in 0 1 2 3; do node mikrofon.js $k 4 & done; wait   # alle 15 CD-Beispiele über den Mikrofonweg
 ```
 
 - Playwright und Chromium sind in der Cloud-Umgebung vorinstalliert. Die Mikrofon-Simulation läuft über `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=DATEI.wav`.
-- **Letzte Ergebnisse (03.12.2026, nach „strenger“):**
-  - refpass 15/15, synth S1–S6 wie erwartet, e2e9, e2e11, e2e13, e2e14 ohne Fehler.
+- **Letzte Ergebnisse (23.12.2026):**
+  - refpass 15/15, mikrofon.js 15/15 „Gut“, ohne eigene Vorlage (als wäre es ein fremdes Wort) 14/15 (Milch gilt dann als harter Einsatz), synth S1–S6 wie erwartet, e2e9, e2e11, e2e13, e2e14 ohne Fehler.
   - Testmodus (e2e12, 15 korrekte und 17 fehlerhafte Aufnahmen): korrekte 15/15 „Gut“, Fehler 17/17 genau erkannt. Der Grenzwert-Vorschlag ändert sich wie erwartet, wenn man absichtlich schlechte Werte setzt.
   - e2e13 alles wie erwartet.
 - **inhaletest, 12 Durchläufe mit Zufallsrauschen:**
@@ -285,6 +300,30 @@ node e2e14.js syn_good Mut         # nur manuell speichern, Aufräumen, Live-Gra
   - Einatmen mit 0,15 s Pause: 12/12.
   - Echte Luft direkt in die Stimme: 12/12 als Luft.
   - Luft mit kleinem Einbruch (−5 dB): 4/12 fälschlich als Einatmen.
+
+## 14b. Große Prüfsammlung (nicht im Repo, nur lokal zum Eichen)
+
+- **Quelle:** deutsche Einzelwörter vieler Sprecher aus MLCommons „Multilingual Spoken Words“ (aus Common Voice, CC-BY 4.0): https://huggingface.co/datasets/MLCommons/ml_spoken_words
+- **`resyn.py`** zerlegt normal gesprochene Wörter mit dem WORLD-Vocoder und baut daraus gedehnte Fassungen mit bekannter Eigenschaft: gut, Rest fehlt, harter Einsatz, gleich laut, leiser werdend, Tonsprung, Absinken, Zittern, Aussetzer, zu kurz, Luft davor, ganzes Wort langsam, normal gesprochen. 305 Wörter × 14 Arten = 4270 Aufnahmen.
+- **Nachbauen:** Einzelwörter als WAV nach `ORDNER/wav/` legen, `python3 resyn.py ORDNER`, dann `HALF=0 ./auswerten.sh ORDNER a` und `HALF=1 ./auswerten.sh ORDNER b`. An HALF=0 (169 Wörter) wurde eingestellt, HALF=1 (136 Wörter) diente als Gegenprobe.
+- **Ergebnis der Gegenprobe, alte → neue Auswertung:**
+
+| Art | alt | neu |
+|---|---|---|
+| saubere Dehnung → „Gut“ | 42 % | 94 % |
+| harter Einsatz erkannt | 8 % | 70 % |
+| Stimmaussetzer (0,26–0,36 s) erkannt | 1 % | 89 % |
+| bleibt gleich laut erkannt | 26 % | 98 % |
+| wird leiser erkannt (als „leiser“) | 5 % | 96 % |
+| Tonsprung erkannt | 91 % | 91 % |
+| Rest fehlt erkannt | 92 % | 88 % |
+| Absinken der Tonhöhe erkannt | 32 % | 32 % |
+| ganzes Wort langsam, trotzdem „Gut“ (soll klein sein) | 65 % | 46 % |
+
+- **Schwächen:** ganzes Wort leicht verlangsamt und Absinken der Tonhöhe werden oft übersehen. Bei lauter Umgebung (22 dB Abstand) wird Luft vor der Stimme kaum noch erkannt.
+- **Grenze der Aussage:** Die Sammlung ist künstlich aus echten Stimmen gebaut und nicht von einem Logopäden beurteilt. Sie zeigt, ob die Messung stimmt, nicht, ob ein Logopäde genauso urteilt.
+- **Literatur zum Einsatz:** „Gentle onset“ bei /a/ langsamer als 52,3 dB/s (Mallard u. a. 1982, https://pubmed.ncbi.nlm.nih.gov/7120968/, nur Kurzfassung gelesen). Als Grenze hier nicht übernommen, weil auch die CD-Vorbilder schneller einsetzen (andere Messweise, Mitlaute am Anfang).
+- **Echte Stotterdaten:** KSoF (Kasseler Stottertherapie, über 5500 Ausschnitte, auch mit Sprechtechnik) gibt es nur auf Antrag für nicht kommerzielle Forschung: https://zenodo.org/records/6801844
 
 ## 15. Entscheidungen und bewusst Weggelassenes
 
@@ -299,6 +338,6 @@ node e2e14.js syn_good Mut         # nur manuell speichern, Aufräumen, Live-Gra
 
 - Keine echte Worterkennung; Grenzen zwischen Vokal, l, r, m, n sind unsicher.
 - Lautes, gleichmäßiges Hintergrundgeräusch lässt sich nicht herausfiltern.
-- Auf dem echten iPhone nur vom Nutzer selbst getestet. Luft-Check, Einatmen, Protokoll, Testmodus und Home-Bildschirm sind nur im Browser mit künstlichen Aufnahmen getestet.
+- Auf dem echten iPhone nur vom Nutzer selbst getestet. Luft-Check, Einatmen, Protokoll, Testmodus und Home-Bildschirm sind nur im Browser mit künstlichen Aufnahmen getestet. Auch die neue Oberfläche, „▶ Anhören“ und die neue Eichung (23.12.2026) sind noch nicht auf einem echten iPhone geprüft; die Wiedergabe kann dort bei offenem Mikrofon leiser sein.
 - **Einatmen vs. Luft ist nur teilweise lösbar:** zuverlässig nur, wenn vor der Stimme ein deutlicher Pegeleinbruch (≥ ca. 8–10 dB) oder eine Pause liegt. Geht das Einatmen ohne Einbruch direkt in die Stimme über, wird es als Luft gemeldet. Ein Spektral-Kriterium („Einatmen ist tiefer“) ist bewusst nicht eingebaut: Es wäre nur an selbst gebauten Daten geprüft. Erst mit echten Aufnahmen (Testmodus, Fehlerart „Einatmen hörbar“) entscheiden.
 - ScriptProcessorNode ist veraltet, funktioniert aber in Safari und Chrome. AudioWorklet wäre die Alternative.
