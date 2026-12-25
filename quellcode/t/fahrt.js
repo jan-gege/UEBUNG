@@ -8,7 +8,7 @@ const cut=(a,b)=>{const i=tpl.indexOf(a);if(i<0)throw a;return tpl.slice(i,tpl.i
 const sset=(()=>{const i=tpl.indexOf('const SETTINGS');return tpl.slice(i,tpl.indexOf('\n};',i)+3);})();
 const src=sset+'\n'+cut('const RAIL = (()','let rideEl');
 const need=['clamp','median'].filter(n=>!new RegExp('(const|function) '+n+'\\b').test(core));
-const M=new Function(core+'\n'+(need.includes('clamp')?'const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));':'')+(need.includes('median')?'const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};':'')+src+'\nreturn {SETTINGS,RAIL,newRide,stepRide,rideHome,voiceNow,rideAmp:typeof rideAmp==="function"?rideAmp:null,rideLevel:typeof rideLevel==="function"?rideLevel:null};')();
+const M=new Function(core+'\n'+(need.includes('clamp')?'const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));':'')+(need.includes('median')?'const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};':'')+src+'\nreturn {SETTINGS,RAIL,newRide,stepRide,rideHome,voiceNow,rideAmp:typeof rideAmp==="function"?rideAmp:null,rideHeight:typeof rideHeight==="function"?rideHeight:null,rideLevel:typeof rideLevel==="function"?rideLevel:null};')();
 const {SETTINGS:S,RAIL}=M,sr=48000;Object.assign(S,JSON.parse(process.env.SET||'{}'));const MOD=+process.env.MOD||0;
 const files=fs.readdirSync(DIR).filter(f=>/_(good|early|hard|whole|leadlong|lang)\.wav$/.test(f));
 const med=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:NaN;};
@@ -27,7 +27,7 @@ for(const f of files){
   // wahrer Stimmbeginn: erste Stelle, an der das Fenster (30 ms) schwingt
   for(let k=Math.round(0.95*FPS);k<x.length/sr*FPS;k++){const t=k/FPS,e=Math.floor(Math.floor(t/CH+1e-6)*CH*sr);if(e<N)continue;buf.set(x.subarray(e-N,e));
     if(M.rideLevel){M.rideLevel(R,buf,sr,1/FPS,top,fl);M.stepRide(R,1/FPS);}
-    else{const d=db(e,1024),sp=d>fl+S.LIVE_FLOOR_DB;M.stepRide(R,1/FPS,(M.rideAmp?M.rideAmp(buf,sr):Math.pow(10,d/20))/top,sp,!R.on&&sp&&M.voiceNow(buf,sr,S,fl),/^(berlin|elefant|familie|marathon|november)/.test(f)?0:S.RIDE_VOICE_SEC);}
+    else{const d=db(e,1024),sp=d>fl+S.LIVE_FLOOR_DB;M.stepRide(R,1/FPS,M.rideHeight?M.rideHeight(M.rideAmp(buf,sr),top,fl):(M.rideAmp?M.rideAmp(buf,sr):Math.pow(10,d/20))/top,sp,!R.on&&sp&&M.voiceNow(buf,sr,S,fl),S.RIDE_VOICE_SEC);}
     L.push([t,R.s,R.phase,R.on]);}
   const vf=path.join(TMP,f+'.txt');let von=fs.existsSync(vf)?+fs.readFileSync(vf,'utf8'):null;if(von===null)for(let t=0.95;t<x.length/sr-0.1;t+=0.005){const ok=(tt)=>{const e=Math.round(tt*sr)+720;buf.fill(0);buf.set(x.subarray(Math.max(0,e-N),e));return db(e,1024)>fl+S.LIVE_FLOOR_DB&&M.voiceNow(buf,sr,S,fl);};if(ok(t)&&ok(t+0.02)&&ok(t+0.04)&&ok(t+0.06)){von=t;fs.writeFileSync(vf,''+t);break;}}
   const m8=L.find(l=>l[1]>RAIL.start+8&&l[0]>=von-0.1);if(m8)agg.m8.push((m8[0]-von)*1000);const mv=L.find(l=>l[1]>RAIL.start+2&&l[0]>=von-0.1),H=RAIL.top-RAIL.start,lagAt=(p)=>{let tr=null;for(let t=von;t<x.length/sr;t+=0.005)if(ref(t)/top>=p){tr=t;break;}const l=L.find(l=>l[0]>=von&&l[1]>=RAIL.start+p*H);return tr!=null&&l?l[0]-tr:NaN;};
