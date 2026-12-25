@@ -1,12 +1,24 @@
-// Achterbahn während der Aufnahme beobachten: node bahn.js "Po|li|zei" DATEI(ohne .wav, in diesem Ordner) [Breite] [Höhe]; KURZ=1 = nur Ergebnis. Server auf 8765 nötig
-const { chromium } = require('playwright'); const path=require('path');
-(async()=>{ const [word,wav,W,H]=process.argv.slice(2); const D=__dirname;
-  const b=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+D+'/'+wav+'.wav%noloop']});
-  const ctx=await b.newContext({viewport:{width:+W||375,height:+H||667},deviceScaleFactor:2,isMobile:true,hasTouch:true}); const p=await ctx.newPage(); const logs=[]; p.on('pageerror',e=>logs.push('PAGEERROR '+e.message)); p.on('console',m=>{if(m.type()==='error')logs.push('CONSOLE '+m.text())});
-  await p.addInitScript(()=>{localStorage.setItem('dehn_live','bahn');if(!localStorage.getItem('dehn_top'))localStorage.setItem('dehn_top','[0.12]');});
-  await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(300); await p.evaluate(w=>{cur=parseWords(w)[0];renderWord();},word); await p.waitForTimeout(150);
-  await p.screenshot({path:`${D}/${wav}_0.png`}); await p.click('#rec'); let n=0,shots=0,prev=null; const rows=[]; const t0=Date.now();
-  while(Date.now()-t0<14000){ const s=await p.evaluate(()=>rec&&rec.ride?{ph:rec.phase,x:rec.ride.x,h:rec.ride.h,s:rec.ride.s,T:rec.ride.T,q:rec.ride.quiet,base:rec.baseDb,amp:null}:null); if(s&&s.ph!=='arm'){ rows.push(`${((Date.now()-t0)/1000).toFixed(2)} ${s.ph} x=${s.x.toFixed(2)} h=${s.h.toFixed(2)} T=${s.T.toFixed(2)}`); if((s.x>-0.3&&shots===0)||(s.s>0.9&&shots===1)||(s.s>1.6&&shots===2)||(s.s>2.2&&shots===3)||(s.s>2.7&&shots===4)){shots++;await p.screenshot({path:`${D}/${wav}_${shots}.png`});} }
-    if(!(await p.locator('#screenFb').isHidden()))break; await p.waitForTimeout(60);}
-  if(!process.env.KURZ)console.log(rows.filter((_,i)=>i%3===0).join('\n')); await p.waitForTimeout(400); const N=rows.map(z=>({x:+z.match(/x=(-?[\d.]+)/)[1],h:+z.match(/h=([\d.]+)/)[1]}));const vor=N.filter(r=>r.x<=0);console.log(wav,'| Höhe vor der Stimme höchstens',Math.max(0,...vor.map(r=>r.h)),'| Rollen vor der Stimme',vor.filter(r=>r.x>-0.319).length,'Messungen | Gipfel',Math.max(...N.map(r=>r.h)),'| T',rows[rows.length-1].split('T=')[1]);console.log('ERGEBNIS',await p.locator('#verdict').innerText(),'|',await p.locator('#fbText').innerText(),'|',(await p.locator('#crit').innerText()).replace(/\n/g,' ')); if(!process.env.KURZ)console.log(await p.locator("#vals").evaluate(e=>[...e.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.textContent).join(' ; ')).join('\n')));
-  await p.screenshot({path:`${D}/${wav}_fb.png`}); console.log('dehn_top',await p.evaluate(()=>localStorage.getItem('dehn_top')),'Fehler:',logs); await b.close(); })();
+// Achterbahn während der Aufnahme beobachten: node bahn.js "Po|li|zei" WAV(ohne .wav; Pfad erlaubt) [Breite] [Höhe]; BREMSE=4 = Prozessor 4-fach gedrosselt (wie ein älteres Handy); BILDER=1 = Bilder speichern; TOP=0.12 = gemerkte Lautstärke; DUNKEL=1
+// Misst: springt der Wagen (Weg je Bild, Rückwärtsfahrt, Ruck), verschiebt sich die Fläche, ändert sich die Schiene?
+const { chromium } = require('playwright'), path = require('path');
+(async () => {
+  const [w, f, W = 375, H = 667] = process.argv.slice(2), wav = path.resolve(f + '.wav'), out = path.resolve(f);
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav + '%noloop'] });
+  const p = await (await b.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: process.env.DUNKEL ? 'dark' : 'light' })).newPage(), err = [];
+  p.on('pageerror', (e) => err.push(e.message)); await p.addInitScript((t) => { localStorage.setItem('dehn_live', 'bahn'); if (t) localStorage.setItem('dehn_top', `[${t}]`); }, process.env.TOP || '');
+  await p.goto('file://' + path.resolve(__dirname, '../../index.html')); await p.evaluate((x) => { cur = parseWords(x)[0]; renderWord(); }, w); await p.waitForTimeout(200);
+  if (process.env.BREMSE) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.BREMSE });
+  await p.evaluate(() => { window.L = []; window.rail0 = $('ride').firstChild.outerHTML; const box = () => ['ride', 'word', 'rec'].map((i) => Math.round($(i).getBoundingClientRect().top * 2) / 2).join('/'); window.box0 = box();
+    const old = drawRide; drawRide = (R) => { old(R); if (rec) L.push([performance.now(), R.s, R.phase, R.loud, box(), R.on]); }; });
+  if (process.env.BILDER) await p.screenshot({ path: out + '_0.png' });
+  await p.click('#rec'); let fertig = false; const shots = (async () => { let k = 1; while (!fertig && k < 40) { await p.waitForTimeout(130); if (process.env.BILDER && await p.evaluate(() => !!rec && rec.phase === 'speak')) await p.screenshot({ path: `${out}_${k++}.png` }); } })();
+  await p.waitForFunction(() => !$('screenFb').hidden, null, { timeout: 25000 }).catch(() => {}); fertig = true; await shots; if (process.env.BILDER) await p.screenshot({ path: out + '_fb.png' });
+  const r = await p.evaluate(() => {
+    const M = L.filter((l) => l[5] || l[2] !== 'start'); let maxV = 0, back = 0, wechsel = 0, dir = 0, ruck = 0, pv = null, langs = 0; const ph = []; for (const l of L) if (ph[ph.length - 1] !== l[2]) ph.push(l[2]);
+    for (let i = 1; i < M.length; i++) { const dt = (M[i][0] - M[i - 1][0]) / 1000, d = M[i][1] - M[i - 1][1], v = d / Math.max(dt, 1e-3); if (dt > 0.034) langs++; maxV = Math.max(maxV, Math.abs(d)); if (d < -0.3) back += -d; if (Math.abs(d) > 0.3) { const s = Math.sign(d); if (dir && s !== dir) wechsel++; dir = s; } if (pv != null) ruck = Math.max(ruck, Math.abs(d - pv)); pv = d; }
+    const on = L.find((l) => l[5]), vor = L.filter((l) => !on || l[0] < on[0]);
+    return { phasen: ph.join(' → '), bilder: M.length, 'Bilder über 34 ms': langs, 'größter Weg je Bild': +maxV.toFixed(1), 'größter Ruck je Bild': +ruck.toFixed(1), 'rückwärts gesamt': +back.toFixed(1), Richtungswechsel: wechsel, 'bewegt vor der Stimme': +(Math.max(0, ...vor.map((l) => l[1])) - RAIL.start).toFixed(2), 'Fläche fest': new Set([box0, ...L.map((l) => l[4])]).size === 1, 'Schiene fest': rail0 === $('ride').firstChild.outerHTML,
+      hoechstens: +((Math.max(...L.map((l) => l[1])) - RAIL.start) / (RAIL.top - RAIL.start)).toFixed(2), weg: (() => { const o = [], T0 = on ? on[0] : 0; for (let t = 0; t < 5; t += 0.25) { const l = L.find((x) => x[0] >= T0 + t * 1000); if (l) o.push(((l[1] - RAIL.start) / (RAIL.top - RAIL.start)).toFixed(2)); } return o.join(' '); })(), top: localStorage.getItem('dehn_top'), ergebnis: $('verdict').textContent + ' | ' + $('fbText').textContent, box: [box0, ...new Set(L.map((l) => l[4]))].join('  ') };
+  });
+  console.log(`== ${w} ${path.basename(f)}`, JSON.stringify(r, null, 0), 'Fehler:', err); await b.close();
+})();

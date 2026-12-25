@@ -58,7 +58,7 @@ stottertherapie/
     t/e2e13.js                Playwright (iPhone 13): Home-Bildschirm-Hinweis, Manifest/Icons, Export-Warnung, „normal“ nur 1 Fehler
     t/e2e14.js                Playwright: Aufräumen alter Versuche, ☆ Speichern/Entfernen, Live-Graph, neue Wortliste ersetzt alte Standardliste (braucht t/oldwords.txt, wird aus git erzeugt, nicht im Repo)
     t/mikrofon.js             alle CD-Beispiele über den Mikrofonweg statt aus der Datei (hat am 23.12.2026 die Fehleichung aufgedeckt)
-    t/bahn.js                 Achterbahn während einer Aufnahme beobachten (Messwerte und Bilder)
+    t/bahn.js                 Achterbahn während einer Aufnahme messen: Ruckeln, Richtungswechsel, feste Schiene (BREMSE=6 = langsames Handy, BILDER=1 = Bilder)
     t/sammlung/               große Prüfsammlung: resyn.py (baut sie), auswerten.sh/.js (Tabelle je Fehlerart), siehe Abschnitt 14b
     t/.gitignore              *.f32, *.wav, *.png, *.zip, *.csv, testset
 ```
@@ -98,14 +98,14 @@ stottertherapie/
 - Danach Resampling auf 22050 Hz (`ANALYSIS_SR`) mit OfflineAudioContext, dann `evaluateRecording`, `showResult` und `logPrepare`.
 - **Zwei Bedienstellen:** `RU` ist `UI_MAIN` (Knopf `#rec`, `#status`, Pegelring) oder `UI_TEST` (Knopf `#testRec`, `#testStatus`, `#testMeter`). `show()` schaltet um und bricht dabei eine laufende Aufnahme ab. `rec.mode === 'test'` heißt: nur speichern (`testFromRecording`), nicht bewerten. Klick-Logik in `recClick()`.
 
-## 6b. Achterbahn (Chip „Achterbahn“)
+## 6b. Achterbahn (Chip „Achterbahn“), neu gebaut 25.12.2026
 
-- Idee aus der Therapie: langsam losfahren, dann immer steiler hoch, oben geradeaus und leicht runter, das Wort normal zu Ende sprechen.
-- `liveMode` ('0' aus, '1' Live-Graph, 'bahn' Achterbahn), dieselbe Fläche `#live`. Vor der Aufnahme steht dort schon die Bahn des Worts (`renderBahn`).
-- `newRide(word)` legt den Zustand an, `stepRide` rechnet jedes Bild weiter, `drawRide` zeichnet (grau = Zielbahn, blau = eigene Fahrt).
-- **Steigt nur mit Stimme:** `voiceNow` prüft am Analyser-Puffer, ob der Kehlkopf schwingt (gleicher Test wie `findVoiceStart`). Bis dahin rollt der Wagen nur geradeaus, auch bei lautem P oder langem Sch.
-- Höhe = Lautstärke im Verhältnis zur eigenen üblichen Spitze (`dehn_top`: letzte 5 Versuche; davor geschätzt, `RIDE_TOP_DB`). Oben fällt der Wagen nur langsam (`RIDE_FALL_TOP`), damit die Mitlaute im Rest ihn nicht hüpfen lassen.
-- Dehnt man länger als üblich, wartet der Gipfel (`R.T` wächst bis `RIDE_MAX_SEC`).
+- **Grundsatz (Wunsch des Nutzers):** Die Schiene ist fest und für jedes Wort gleich. Nur der Wagen bewegt sich, gesteuert von der Lautstärke. Die erste Fassung (mitlaufender Ausschnitt, wartender Gipfel, je Wort andere Bahn) ruckelte und wurde ersetzt.
+- **Aufbau:** `<div id="ride">` mit zwei übereinanderliegenden SVGs: unten die Szene (einmal in `buildRide` gezeichnet), oben nur Zug und blauer Fahrweg. `drawRide` ändert pro Bild nur `transform` und `stroke-dashoffset`. Farben über CSS-Variablen (`--sky1`, `--hill1`, `--wood` …), auch für den Dunkelmodus.
+- **`RAIL`:** Bézier-Strecke mit Tabelle nach Weglänge. Marken `start`, `top` (Gipfel), `drop` (Beginn der Abfahrt), `end`.
+- **`stepRide(R, dt, amp, speech, voiced)`**, Phasen: `start` (steht, auch beim P; los geht es erst, wenn `voiceNow` 40 ms lang Stimme meldet) → `hoch` (Weg = Lautstärke im Verhältnis zum Gipfel) → `oben` (rollt langsam weiter) → `ab` (Wort zu Ende, Abfahrt). Wird es vor dem Gipfel still, rollt er zurück (`rideHome`).
+- **Gegen Ruckeln:** Lautstärke geglättet (`RIDE_SMOOTH_SEC`), Rücklaufsperre (`RIDE_HOLD`: erst unter 75 % des Erreichten geht es zurück), kritisch gedämpfte Feder in 1/240-s-Schritten (`RIDE_STIFF`), Höchsttempo, Bild-Uhr statt Audio-Uhr, Stimm-Test nur bis zum Losfahren, feste Höhe der Statuszeile (`.dock.fix`).
+- **Höhe des Gipfels:** `dehn_top` = Lautstärke am Ende der Dehnung in den letzten 5 Versuchen (`rideLearn`), davor geschätzt (`RIDE_TOP_DB`).
 
 ## 7. Auswertung
 
