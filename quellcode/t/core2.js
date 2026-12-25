@@ -80,6 +80,40 @@ function voicedFlags(x, fr, env, floorDb, S, minAbove, i0, i1) {
 }
 
 
+// Schwingt der Kehlkopf? Robuster Test für den Übergang stimmlos → stimmhaft (P|o, Sch|n), auch live: nur tiefe Frequenzen ansehen,
+// dort klingt Stimme periodisch und kräftig, ein Zischen oder Hauchen nicht.
+function lowBand(x, sr, hz) {   // Tiefpass 4. Ordnung, danach auf ca. 11 kHz ausgedünnt
+  let y = x; for (const q of [0.54, 1.31]) {
+    const w = 2 * Math.PI * hz / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = (1 - c) / 2 / a0, b1 = (1 - c) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0, z = new Float32Array(y.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < y.length; i++) { const v = b0 * y[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; z[i] = v; } y = z;
+  }
+  const D = Math.max(1, Math.round(sr / 11025)), n = Math.floor(y.length / D), out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = y[i * D];
+  return { y: out, sr: sr / D, D };
+}
+function periodicity(y, o, W, lagMin, lagMax) {   // stärkste Selbstähnlichkeit (0–1) im Grundtonbereich ab Stelle o
+  let e0 = 0, best = 0; for (let k = 0; k < W; k++) e0 += y[o + k] * y[o + k];
+  for (let lag = lagMin; lag <= lagMax; lag++) { let c = 0, e1 = 0; for (let k = 0; k < W; k++) { const b = y[o + k + lag]; c += y[o + k] * b; e1 += b * b; } const r = c / Math.sqrt(e0 * e1 + 1e-12); if (r > best) best = r; }
+  return best;
+}
+// Beginn der Stimme nach einem stimmlosen Anfang: erste Stelle zwischen t0 und t1 (s), die VOICE_HOLD_SEC lang schwingt. -1 = keine
+function findVoiceStart(x, sr, S, t0, t1, floorDb) {
+  const b = lowBand(x, sr, S.VOICE_LOWPASS_HZ), y = b.y, lagMin = Math.floor(b.sr / S.PITCH_MAX_HZ), lagMax = Math.ceil(b.sr / S.PITCH_MIN_HZ), W = Math.round(S.VOICE_WIN_SEC * b.sr), L = W + lagMax, hop = Math.round(HOP_SEC * b.sr), hw = Math.round(0.01 * b.sr), need = Math.round(S.VOICE_HOLD_SEC / HOP_SEC);
+  let run = 0; for (let m = Math.max(L >> 1, Math.round(t0 * b.sr)); m + (L >> 1) + 1 < y.length && m < t1 * b.sr; m += hop) {      // m = Mitte des Fensters
+    let lo = 0, full = 0; for (let k = -hw; k < hw; k++) { lo += y[m + k] * y[m + k]; } lo /= 2 * hw; const M = m * b.D, H = hw * b.D; let c = 0; for (let k = Math.max(0, M - H); k < Math.min(x.length, M + H); k++) { full += x[k] * x[k]; c++; } full /= Math.max(1, c);
+    const ld = toDb(Math.sqrt(lo)), fd = toDb(Math.sqrt(full)), ok = ld >= floorDb + S.AIR_NOISE_DB && ld >= fd - S.VOICE_LOW_SHARE_DB && periodicity(y, m - (L >> 1), W, lagMin, lagMax) >= S.VOICE_MIN_R;
+    run = ok ? run + 1 : 0; if (run >= need) return (m - (need - 1) * hop) / b.sr;
+  }
+  return -1;
+}
+
+// Dasselbe live: Schwingt die Stimme am Ende dieses kurzen Puffers (2048 Werte vom Mikrofon)?
+function voiceNow(buf, sr, S, floorDb) {
+  const b = lowBand(buf, sr, S.VOICE_LOWPASS_HZ), y = b.y, lagMax = Math.ceil(b.sr / S.PITCH_MIN_HZ), W = Math.min(Math.round(S.VOICE_WIN_SEC * b.sr), y.length - lagMax - 30), k = Math.round(0.02 * b.sr), K = k * b.D;
+  let lo = 0, full = 0; for (let i = y.length - k; i < y.length; i++) lo += y[i] * y[i]; for (let i = buf.length - K; i < buf.length; i++) full += buf[i] * buf[i];
+  const ld = toDb(Math.sqrt(lo / k)), fd = toDb(Math.sqrt(full / K));
+  return ld >= floorDb + S.AIR_NOISE_DB && ld >= fd - S.VOICE_LOW_SHARE_DB && periodicity(y, y.length - W - lagMax, W, Math.floor(b.sr / S.PITCH_MAX_HZ), lagMax) >= S.VOICE_MIN_R;
+}
+
 // Grundfrequenz nach dem YIN-Verfahren (de Cheveigné & Kawahara): robust gegen Oktavfehler
 function yinPitch(x, i0, sr, S) {
   const lagMin = Math.floor(sr / S.PITCH_MAX_HZ), lagMax = Math.ceil(sr / S.PITCH_MIN_HZ), W = 640;
@@ -96,7 +130,7 @@ function yinPitch(x, i0, sr, S) {
 }
 
 // Messung einer Aufnahme (oder eines Referenz-Abschnitts)
-function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2 wird der Beginn des normal gesprochenen Rests genauer gesucht). ref: optional die ersten 0,5 s der Aufnahme (nur Raumgeräusch) als Bezug für das Grundrauschen
+function analyzeTake(x, sr, S, ref, syl, lead) {   // lead: Wort beginnt stimmlos (P, Sch, H …). syl: Silbenzahl des Wortes (ab 2 wird der Beginn des normal gesprochenen Rests genauer gesucht). ref: optional die ersten 0,5 s der Aufnahme (nur Raumgeräusch) als Bezug für das Grundrauschen
   const fr = analyzeFrames(x, sr), n = fr.n;
   if (n < 20) return { valid: false, reason: 'short' };
   const env = new Float32Array(n); for (let i = 0; i < n; i++) env[i] = toDb(fr.rms[i]);
@@ -183,9 +217,47 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
 
   // Lautstärkeverlauf nur über die stimmhaften Laute (Endlaute wie ch, s, t sind von Natur aus leiser und zählen nicht)
   const voiced = voicedFlags(x, fr, env, floorDb, S), gapV = frames(S.VOICED_GAP_SEC);
-  let vS = -1, vE = -1; for (let i = iOn; i <= iOff; i++) if (voiced[i]) { vS = i; break; } for (let i = iOff; i >= iOn; i--) if (voiced[i]) { vE = i; break; }
-  const vIdx = []; { let last = -1; for (let i = vS; i >= 0 && i <= vE; i++) if (voiced[i]) { if (last >= 0 && i - last > 1 && i - last - 1 <= gapV) for (let k = last + 1; k < i; k++) vIdx.push(k); vIdx.push(i); last = i; } }
   const envS = new Float32Array(n); for (let i = 0; i < n; i++) { let s2 = 0, c2 = 0; for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) { s2 += env[k]; c2++; } envS[i] = s2 / c2; }
+  // Luft vor dem Laut: vom ersten Rauschen über dem Grundrauschen bis zum Einsetzen der Stimme (Tonhöhe erkennbar)
+  let airDur = null, tVoice = null, tAir = null, inhaleDur = null, tInhale = null, iVoice = -1;
+  { const need = frames(0.03), a0 = Math.max(0, iOn - frames(0.8)), a1 = Math.min(n, iOn + frames(1.5)); let iV = -1;
+    // Stimme = Tonhöhe erkennbar, auch wenn sie noch leise ist (weicher Einsatz): eigene Prüfung ab knapp über dem Grundrauschen
+    const vLow = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, a0, a1);
+    // erst die sichere Stimme (deutlich über dem Rauschen, 30 ms am Stück), dann zurück bis zu ihrem leisen Beginn
+    for (let i = a0; i <= Math.min(iOff, a1) - need; i++) { if (!voiced[i] || env[i] < floorDb + S.ONSET_ABOVE_FLOOR_DB) continue; let ok = true; for (let k = 1; k < need; k++) if (!voiced[i + k]) { ok = false; break; } if (ok) { iV = i; break; } }
+    if (lead) { const tv = findVoiceStart(x, sr, S, tOf(a0), tOf(Math.min(iOff, iOn + frames(3))), floorDb); if (tv >= 0) iV = clamp(Math.round((tv - fr.t0) / fr.dt), 0, n - 1); }   // stimmloser Anfang: genauer Test, lange gezogenes „Sch“ nicht für Stimme halten
+    else if (iV >= 0) { let gap = 0, k = iV; while (k > a0) { if (vLow[k - 1]) { gap = 0; k--; iV = k; } else if (++gap <= 2) k--; else break; } }
+    if (iV >= 0) { let j = iV, dips = 0; const lim = Math.max(0, iV - frames(1.5));
+      const gapOk = lead ? frames(S.LEAD_GAP_SEC) : 3;   // stimmloser Anfang: kurze Stille gehört dazu (Verschluss in St, Sp, Pf)
+      while (j > lim) { if (envS[j - 1] >= floorDb + S.AIR_NOISE_DB) { dips = 0; j--; } else if (++dips <= gapOk) j--; else break; }
+      j += Math.min(dips, gapOk);
+      // Einatmen statt Luft: Beim Wechsel von Ein- zu Ausatmen bricht der Pegel kurz vor der Stimme ein
+      const e3 = (i) => (env[Math.max(0, i - 1)] + env[i] + env[Math.min(n - 1, i + 1)]) / 3;
+      if (!lead && iV - j >= frames(S.INHALE_MIN_SEC)) {
+        let iDip = -1, mn = Infinity; const w0 = Math.max(j + frames(S.INHALE_MIN_SEC), iV - frames(S.INHALE_DIP_WINDOW_SEC));
+        for (let i = w0; i <= iV - 2; i++) { const v = e3(i); if (v < mn) { mn = v; iDip = i; } }
+        if (iDip >= 0) { const bef = []; for (let i = j; i < iDip - 2; i++) bef.push(env[i]);
+          if (bef.length && median(bef) - mn >= S.INHALE_DIP_DB) { inhaleDur = (iDip - j) * fr.dt; tInhale = tOf(j); j = iDip; } }
+      }
+      // Einatmen mit kurzer Pause davor: Rauschen ohne Tonhöhe, das höchstens INHALE_GAP_MAX_SEC vor Luft/Stimme endet
+      if (!lead && inhaleDur == null) {
+        let k = j - 1; const kLim = Math.max(0, j - frames(S.INHALE_GAP_MAX_SEC));
+        while (k > kLim && envS[k] < floorDb + S.AIR_NOISE_DB) k--;
+        if (envS[k] >= floorDb + S.AIR_NOISE_DB) {
+          let k0 = k, d2 = 0; const lim2 = Math.max(0, k - frames(1.5));
+          while (k0 > lim2) { if (envS[k0 - 1] >= floorDb + S.AIR_NOISE_DB) { d2 = 0; k0--; } else if (++d2 <= 3) k0--; else break; }
+          k0 += Math.min(d2, 3);
+          if (k - k0 >= frames(S.INHALE_MIN_SEC)) {
+            const vv = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, k0, k + 1); let nv = 0; for (let i = k0; i <= k; i++) nv += vv[i];
+            if (nv / (k - k0 + 1) < 0.3) { inhaleDur = (k - k0) * fr.dt; tInhale = tOf(k0); }
+          }
+        }
+      }
+      airDur = Math.max(0, (iV - j) * fr.dt); tVoice = tOf(iV); tAir = tOf(j); iVoice = iV; } }
+  // Gedehnt wird erst ab der Stimme: Alles davor (P, Sch, Luft …) zählt weder zur Dauer noch zum Lautstärkeverlauf
+  const iStartV = iVoice >= 0 ? clamp(iVoice, iOn - frames(0.3), iOff) : iOn;
+  let vS = -1, vE = -1; for (let i = Math.max(iOn, iStartV); i <= iOff; i++) if (voiced[i]) { vS = i; break; } for (let i = iOff; i >= iOn; i--) if (voiced[i]) { vE = i; break; }
+  const vIdx = []; { let last = -1; for (let i = vS; i >= 0 && i <= vE; i++) if (voiced[i]) { if (last >= 0 && i - last > 1 && i - last - 1 <= gapV) for (let k = last + 1; k < i; k++) vIdx.push(k); vIdx.push(i); last = i; } }
   let profile = null;
   if (vIdx.length >= frames(S.VOICED_MIN_SEC)) {
     // Kern = stimmhafte Rahmen zwischen dem ersten und letzten Rahmen, der höchstens PROFILE_TRIM_DB unter dem Spitzenwert liegt
@@ -200,6 +272,8 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
       const slope = (m * sxy - sx * sy) / (m * sxx - sx * sx + 1e-12);
       // Anstieg ohne den Einsatz selbst (erst ab SLOPE_SKIP_SEC nach Beginn): Ein sanfter Einsatz allein macht noch keine „lauter werdende“ Dehnung
       let slopeLate = null; { const k0 = Math.min(frames(S.SLOPE_SKIP_SEC), Math.round(m * 0.35)); let c = 0, ax = 0, ay = 0, axx = 0, axy = 0; for (let k = k0; k < m; k++) { const t = k * fr.dt, y = envS[core[k]]; c++; ax += t; ay += y; axx += t * t; axy += t * y; } if (c > 10) slopeLate = (c * axy - ax * ay) / (c * axx - ax * ax + 1e-12); }
+      // Form der Achterbahn: Wie hoch (Anteil der Spitze, 0–1) ist die Stimme schon nach der halben Dehnung? Lange unten = klein
+      const half = Math.pow(10, (median(take(m * 0.44, m * 0.56)) - percentile(core.map((i) => envS[i]), 95)) / 20);
       const hw2 = frames(0.05), lvC = core.map((i) => envS[i]); let maxDrop = 0, runMax = -Infinity;
       for (let k = Math.floor(m * 0.1); k < m; k++) { const md = median(lvC.slice(Math.max(0, k - hw2), Math.min(m, k + hw2 + 1))); runMax = Math.max(runMax, md); maxDrop = Math.max(maxDrop, runMax - md); }
 
@@ -224,7 +298,7 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
       // (stimmhafte Inseln unter BREAK_ISLAND_SEC gelten nicht als Stimme: Rauschen wirkt für einzelne Rahmen zufällig periodisch)
       let breakMax = 0, breakAt = null; {
         const isl = frames(S.BREAK_ISLAND_SEC), i1 = core[m - 1]; let i0 = core[0];
-        { let run = 0; for (let i = i0; i <= i1; i++) { run = voiced[i] ? run + 1 : 0; if (run >= frames(0.05)) { i0 = i - run + 1; break; } } i0 = Math.min(i1, Math.max(i0, iOn + frames(S.BREAK_SKIP_SEC))); }   // erst ab sicherer Stimme (Anfangsmitlaut wie „Sch“ zählt nicht)
+        { let run = 0; for (let i = i0; i <= i1; i++) { run = voiced[i] ? run + 1 : 0; if (run >= frames(0.05)) { i0 = i - run + 1; break; } } i0 = Math.min(i1, Math.max(i0, Math.max(iOn, iStartV) + frames(S.BREAK_SKIP_SEC))); }   // erst ab sicherer Stimme (Anfangsmitlaut wie „Sch“ zählt nicht)
         const rMin = Math.max(S.VOICED_MIN_R, S.BREAK_R_FRACTION * median(core.map((i) => voiced.r[i])));
         const v = Uint8Array.from(voiced.r.subarray(i0, i1 + 1), (r) => (r >= rMin ? 1 : 0)), v0 = Uint8Array.from(v);
         for (let i = 0; i < v.length;) { let k = i; while (k < v.length && v[k] === v[i]) k++; if (v[i] && i > 0 && k < v.length && k - i < isl) { let lg = 0, rg = 0; for (let q = i - 1; q >= 0 && !v0[q]; q--) lg++; for (let q = k; q < v.length && !v0[q]; q++) rg++; if (lg >= 3 || rg >= 3) v.fill(0, i, k); } i = k; }
@@ -233,49 +307,15 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
       // Ruckeln: Abweichung der Lautstärke von ihrem eigenen Verlauf (gleitender Median 0,3 s)
       const hwr = frames(0.15), res = []; for (let k = 0; k < m; k++) res.push(Math.abs(lvC[k] - median(lvC.slice(Math.max(0, k - hwr), Math.min(m, k + hwr + 1)))));
       const rough = median(res); let rk = 0; for (let k = 1; k < m; k++) if (res[k] > res[rk]) rk = k; const roughAt = tOf(core[rk]);
-      profile = { pitch, breakMax, breakAt, roughAt, rough, voicedDur: m * fr.dt, startRel: startL - plateau, endRel: endL - plateau, maxDrop, slope, slopeLate, vStart: tOf(core[0]), vEnd: tOf(core[m - 1]), core: [tOf(core[0]), tOf(core[m - 1])] };
+      profile = { pitch, breakMax, breakAt, roughAt, rough, voicedDur: m * fr.dt, startRel: startL - plateau, endRel: endL - plateau, maxDrop, slope, slopeLate, half, vStart: tOf(core[0]), vEnd: tOf(core[m - 1]), core: [tOf(core[0]), tOf(core[m - 1])] };
     }
   }
-  // Luft vor dem Laut: vom ersten Rauschen über dem Grundrauschen bis zum Einsetzen der Stimme (Tonhöhe erkennbar)
-  let airDur = null, tVoice = null, tAir = null, inhaleDur = null, tInhale = null;
-  { const need = frames(0.03), a0 = Math.max(0, iOn - frames(0.8)), a1 = Math.min(n, iOn + frames(1.5)); let iV = -1;
-    // Stimme = Tonhöhe erkennbar, auch wenn sie noch leise ist (weicher Einsatz): eigene Prüfung ab knapp über dem Grundrauschen
-    const vLow = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, a0, a1);
-    // erst die sichere Stimme (deutlich über dem Rauschen, 30 ms am Stück), dann zurück bis zu ihrem leisen Beginn
-    for (let i = a0; i <= Math.min(iOff, a1) - need; i++) { if (!voiced[i] || env[i] < floorDb + S.ONSET_ABOVE_FLOOR_DB) continue; let ok = true; for (let k = 1; k < need; k++) if (!voiced[i + k]) { ok = false; break; } if (ok) { iV = i; break; } }
-    if (iV >= 0) { let gap = 0, k = iV; while (k > a0) { if (vLow[k - 1]) { gap = 0; k--; iV = k; } else if (++gap <= 2) k--; else break; } }
-    if (iV >= 0) { let j = iV, dips = 0; const lim = Math.max(0, iV - frames(1.5));
-      while (j > lim) { if (envS[j - 1] >= floorDb + S.AIR_NOISE_DB) { dips = 0; j--; } else if (++dips <= 3) j--; else break; }
-      j += Math.min(dips, 3);
-      // Einatmen statt Luft: Beim Wechsel von Ein- zu Ausatmen bricht der Pegel kurz vor der Stimme ein
-      const e3 = (i) => (env[Math.max(0, i - 1)] + env[i] + env[Math.min(n - 1, i + 1)]) / 3;
-      if (iV - j >= frames(S.INHALE_MIN_SEC)) {
-        let iDip = -1, mn = Infinity; const w0 = Math.max(j + frames(S.INHALE_MIN_SEC), iV - frames(S.INHALE_DIP_WINDOW_SEC));
-        for (let i = w0; i <= iV - 2; i++) { const v = e3(i); if (v < mn) { mn = v; iDip = i; } }
-        if (iDip >= 0) { const bef = []; for (let i = j; i < iDip - 2; i++) bef.push(env[i]);
-          if (bef.length && median(bef) - mn >= S.INHALE_DIP_DB) { inhaleDur = (iDip - j) * fr.dt; tInhale = tOf(j); j = iDip; } }
-      }
-      // Einatmen mit kurzer Pause davor: Rauschen ohne Tonhöhe, das höchstens INHALE_GAP_MAX_SEC vor Luft/Stimme endet
-      if (inhaleDur == null) {
-        let k = j - 1; const kLim = Math.max(0, j - frames(S.INHALE_GAP_MAX_SEC));
-        while (k > kLim && envS[k] < floorDb + S.AIR_NOISE_DB) k--;
-        if (envS[k] >= floorDb + S.AIR_NOISE_DB) {
-          let k0 = k, d2 = 0; const lim2 = Math.max(0, k - frames(1.5));
-          while (k0 > lim2) { if (envS[k0 - 1] >= floorDb + S.AIR_NOISE_DB) { d2 = 0; k0--; } else if (++d2 <= 3) k0--; else break; }
-          k0 += Math.min(d2, 3);
-          if (k - k0 >= frames(S.INHALE_MIN_SEC)) {
-            const vv = voicedFlags(x, fr, env, floorDb, S, S.AIR_NOISE_DB, k0, k + 1); let nv = 0; for (let i = k0; i <= k; i++) nv += vv[i];
-            if (nv / (k - k0 + 1) < 0.3) { inhaleDur = (k - k0) * fr.dt; tInhale = tOf(k0); }
-          }
-        }
-      }
-      airDur = Math.max(0, (iV - j) * fr.dt); tVoice = tOf(iV); tAir = tOf(j); } }
   // Schleifpunkt: Moment, in dem die Stimme „greift“ = sie erreicht zum ersten Mal ihren tragenden Pegel (höchstens GRIP_BELOW_DB unter dem
   // Pegel der Dehnung, 30 ms gehalten). gripLead = wie lange vorher schon leise angesetzt wurde, gripDb = Anstieg dort (dB je GRIP_SPAN_SEC).
   // Nur Anzeige, noch keine Bewertung (erst mit echten Logopäden-Aufnahmen einstellen).
   let tGrip = null, gripDb = null, gripLead = null;
   if (tVoice != null) {
-    const ix = (tt) => Math.round((tt - fr.t0) / fr.dt), iV0 = ix(tVoice), iS = ix(tAir != null ? tAir : tVoice), iEnd = iSlowEnd - iV0 > frames(0.6) ? iSlowEnd : iOff;
+    const ix = (tt) => Math.round((tt - fr.t0) / fr.dt), iV0 = ix(tVoice), iS = ix(tAir != null && !lead ? tAir : tVoice), iEnd = iSlowEnd - iV0 > frames(0.6) ? iSlowEnd : iOff;
     const pl = []; for (let k = Math.round(iV0 + (iEnd - iV0) * 0.3); k <= Math.round(iV0 + (iEnd - iV0) * 0.8); k++) pl.push(envS[k]);
     if (pl.length > 5) {
       const thr = median(pl) - S.GRIP_BELOW_DB, hold = frames(0.03), D = Math.max(2, frames(S.GRIP_SPAN_SEC));
@@ -290,7 +330,7 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
     const iV0 = Math.round((tVoice - fr.t0) / fr.dt), iEnd = iSlowEnd - iV0 > frames(0.5) ? iSlowEnd : iOff, pl = [];
     for (let k = Math.round(iV0 + (iEnd - iV0) * 0.3); k <= Math.round(iV0 + (iEnd - iV0) * 0.8); k++) pl.push(envS[k]);
     if (pl.length > 5) {
-      const P = median(pl), lo = P - S.ONSET_RANGE_DB, D = frames(S.ONSET_SPAN_SEC), lev = (i) => Math.max(lo, envS[clamp(i, 0, n - 1)]);
+      const P = median(pl), lo = P - S.ONSET_RANGE_DB, D = frames(S.ONSET_SPAN_SEC), lev = (i) => (lead && i < iV0 ? lo : Math.max(lo, envS[clamp(i, 0, n - 1)]));   // stimmloser Anfang (P, Sch …) darf laut sein: vor der Stimme zählt „still“
       let best = 0, at = iV0; for (let k = iV0 - D; k <= Math.min(iEnd - D, iV0 + frames(S.ONSET_WINDOW_SEC)); k++) { const d = lev(k + D) - lev(k); if (d > best) { best = d; at = k; } }
       onset = { rate: best / (D * fr.dt), at: tOf(clamp(at + (D >> 1), 0, n - 1)), level: P };
     }
@@ -305,7 +345,7 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
       for (let i = 0; i < n; i++) { let tot = 1e-20, hf = 0, lf = 0; for (let b = 0; b < NB; b++) { const p = fr.bands[i * NB + b]; tot += p; if (b >= 12) hf += p; if (b <= 6) lf += p; } hfr[i] = hf / tot; lfr[i] = lf / tot; }
       return { env, voiced, hfr, lfr, dt: fr.dt, t0: fr.t0, n }; })(),
     valid: true, ...base, A, Amax, dt: fr.dt, t0: fr.t0, n, tOn: tOf(iOn), tOff: tOf(iOff), tSlowEnd: tOf(iSlowEnd),
-    voiced: tOf(iOff) - tOf(iOn), slowDur: tOf(iSlowEnd) - tOf(iOn), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
+    voiced: tOf(iOff) - tOf(iOn), tStart: tOf(iStartV), slowDur: Math.max(0, tOf(iSlowEnd) - tOf(iStartV)), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
     medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale, tGrip, gripDb, gripLead, onset, tailFlux, tailLen,
   };
 }
@@ -314,6 +354,7 @@ function analyzeTake(x, sr, S, ref, syl) {   // syl: Silbenzahl des Wortes (ab 2
 // word = { syl: Anzahl Silben }. Ergebnis: { pass, items: [{ ok, text }], ... }
 function judge(t, word, L) {
   const f = (v, d = 1) => v.toFixed(d).replace('.', ','), N = Math.max(1, word.syl || 1), items = [];
+  const vo = word.voice || null, H = vo && vo.hold ? `„${vo.hold}“` : '', ab = H ? `Ab dem ${H}` : N >= 2 ? 'Die erste Silbe' : 'Das Wort', das = H ? `Das ${H}` : 'Den Laut', voiceless = !!vo && vo.voiceless;
   // Zielbereich der Dehnung: mit eigenem Vorbild aus der CD wortspezifisch, sonst Mittelwerte aller Beispiele
   const ref = word.ref || null;
   let lo = L.SLOW_MIN, hi = L.SLOW_MAX;
@@ -326,20 +367,25 @@ function judge(t, word, L) {
     return { pass: false, fatal: true, level: 'nochmal', lo, hi, items: [{ ok: false, text: m[t.reason] || m.short }] };
   }
   let whole = false;
+  // 0. Stimmloser Anfang (P, Sch, H …): kurz und normal sprechen, gedehnt wird erst ab der Stimme
+  if (voiceless && t.airDur != null) {
+    if (L.LEAD_MAX_SEC != null && t.airDur > L.LEAD_MAX_SEC) items.push({ ok: false, key: 'lead', text: vo.stop ? `Nach dem „${vo.pre}“ kam zu lange Luft. „${vo.pre}“ kurz und normal, dann leise das ${H} ansetzen.` : `„${vo.pre}“ war gedehnt. Stimmlose Laute kurz und normal sprechen, erst ab dem ${H} dehnen.` });
+    else items.push({ ok: true, key: 'lead', text: `„${vo.pre}“ war kurz und normal.` });
+  }
   // 1. Dehnung der ersten Silbe: Länge
   // Rest gesprochen? Entscheidend ist ein schneller Klangwechsel am Ende, nicht die Dauer (zügig gesprochene Silben sind nur 0,1–0,2 s lang)
   const restMissing = N >= 2 && ((t.tailLen < L.REST_TAIL_MIN_SEC && t.restDur < L.REST_MIN_SEC && t.tailFlux < L.REST_TAIL_FLUX) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3));
-  if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: 'Das ganze Wort war gedehnt. Nur die erste Silbe dehnen, den Rest normal sprechen.' }); }
-  else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Das war fast normales Tempo. ${N >= 2 ? 'Die erste Silbe' : 'Das Wort'} deutlich länger ziehen.` });
-  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz. ${N >= 2 ? 'Die erste Silbe' : 'Das Wort'} noch ein bisschen länger ziehen.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
-  else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gezogen. ${N >= 2 ? 'Früher zum Rest des Wortes übergehen' : 'Früher zum Ende kommen'}.` });
+  if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: 'Das ganze Wort war gedehnt. Oben angekommen normal zu Ende sprechen.' }); }
+  else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Das war fast normales Tempo. ${ab} deutlich länger ziehen.` });
+  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz. ${ab} noch ein bisschen länger ziehen.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
+  else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gezogen. ${N >= 2 ? 'Früher oben ankommen und normal zu Ende sprechen' : 'Früher zum Ende kommen'}.` });
   else items.push({ ok: true, key: 'dur', text: 'Die Länge passt.' });
   // (Prüfung „Mundbewegung zu zackig“ entfernt: zu unzuverlässig)
   // 3. Rest des Wortes (nur bei mehrsilbigen Wörtern): normal schnell
   if (N >= 2 && !whole) {
     const per = t.restDur / (N - 1), slowRest = per > L.REST_SYL_MAX_SEC || (t.restDur > L.REST_BASE_SEC + L.REST_PER_SYL_SEC * (N - 1) && t.restFlux != null && t.restFlux < L.REST_SLOW_FLUX);
-    if (restMissing) items.push({ ok: false, key: 'rest', text: 'Der Rest fehlt oder war auch gedehnt. Nach der ersten Silbe normal weitersprechen.' });
-    else if (slowRest) items.push({ ok: false, key: 'restslow', text: 'Der Rest war zu langsam. Ab der zweiten Silbe ganz normal sprechen.' });
+    if (restMissing) items.push({ ok: false, key: 'rest', text: 'Der Rest fehlt oder war auch gedehnt. Oben angekommen das Wort normal zu Ende sprechen.' });
+    else if (slowRest) items.push({ ok: false, key: 'restslow', text: 'Der Rest war zu langsam. Oben angekommen normal schnell zu Ende sprechen.' });
     else items.push({ ok: true, key: 'rest', text: 'Der Rest war normal gesprochen.' });
   }
   // 4. Pause mitten im Wort
@@ -348,17 +394,20 @@ function judge(t, word, L) {
   // 5. Lautstärkeverlauf – nur über die stimmhaften Laute (Endlaute wie ch/s/t zählen nicht)
   const p = t.profile;
   if (p) {
-    // Einsatz: kommt die Stimme schlagartig UND sofort laut, oder ist der Anfang viel lauter als die Mitte? Bei Verschlusslaut + Vokal (Ta-, Ba-) ist der Sprung normal.
+    // Einsatz: kommt die Stimme schlagartig UND sofort laut, oder ist der Anfang viel lauter als die Mitte? Bei b, d, g + Vokal (Ba-, Do-) ist der Sprung normal.
     // Tempo allein reicht nicht: Auch gute Vorbilder setzen teils schnell ein (Gra, Bru), bleiben dabei aber leiser als in der Mitte.
     const abrupt = !!t.onset && !word.stopStart && t.onset.rate > Math.max(L.ONSET_RATE, ref && ref.onset ? ref.onset * 1.1 : 0);
-    if (p.startRel > L.START_HARD_DB || (abrupt && p.startRel > L.ONSET_HARD_DB)) items.push({ ok: false, key: 'hard', text: 'Die Stimme kam zu hart. Ganz leise ansetzen und erst dann lauter werden.' });
-    else if (abrupt && L.ONSET_FULL_DB != null && p.startRel > L.ONSET_FULL_DB) items.push({ ok: false, key: 'onset', text: 'Der Einsatz war noch etwas plötzlich. Leiser anfangen, die Stimme langsam kommen lassen.' });
+    if (p.startRel > L.START_HARD_DB || (abrupt && p.startRel > L.ONSET_HARD_DB)) items.push({ ok: false, key: 'hard', text: `Die Stimme kam zu hart. ${das} ganz leise ansetzen, erst dann lauter werden.` });
+    else if (abrupt && L.ONSET_FULL_DB != null && p.startRel > L.ONSET_FULL_DB) items.push({ ok: false, key: 'onset', text: `Der Einsatz war noch etwas plötzlich. ${das} leiser ansetzen, die Stimme langsam kommen lassen.` });
     else items.push({ ok: true, key: 'onset', text: 'Weicher Einsatz.' });
     // Verlauf danach: ohne den Einsatz selbst gemessen
-    const late = p.slopeLate != null ? p.slopeLate : p.slope;
-    if (late < L.SLOPE_FADE || (p.endRel < L.END_FADE_DB && p.slope < L.SLOPE_FADE)) items.push({ ok: false, key: 'fade', text: 'Du wirst zum Ende leiser. Andersherum: leise anfangen, bis zum Ende lauter werden.' });
-    else if (L.SLOPE_MIN != null && late < L.SLOPE_MIN) items.push({ ok: false, key: 'flat', text: 'Die Lautstärke bleibt gleich. Leise beginnen und gleichmäßig lauter werden.' });
-    else items.push({ ok: true, key: 'loud', text: late >= L.SLOPE_RISING ? 'Wird gleichmäßig lauter.' : 'Lautstärke gleichmäßig.' });
+    // Ziel ist die Achterbahn: lange unten bleiben, dann immer steiler hoch. half = Höhe nach der halben Dehnung
+    const late = p.slopeLate != null ? p.slopeLate : p.slope, soon = 'Du warst zu früh oben. Am Anfang länger leise bleiben, erst dann steigen.';
+    if (late < L.SLOPE_FADE || (p.endRel < L.END_FADE_DB && p.slope < L.SLOPE_FADE)) items.push({ ok: false, key: 'fade', text: 'Du wirst zum Ende leiser. Andersherum: leise anfangen, dann immer weiter hoch.' });
+    else if (L.SLOPE_MIN != null && late < L.SLOPE_MIN) items.push({ ok: false, key: 'flat', text: p.startRel < L.EARLY_START_DB ? soon : 'Die Lautstärke bleibt gleich. Ganz leise anfangen, dann immer lauter werden.' });
+    else if (L.HALF_MAX != null && p.half > L.HALF_MAX) items.push({ ok: false, key: 'early', text: soon });
+    else if (L.HALF_TIP != null && p.half > L.HALF_TIP) items.push({ ok: true, key: 'loud', tip: 'Noch besser: am Anfang länger leise bleiben, dann steiler hoch.', text: 'Du wirst gleichmäßig lauter. Noch besser: am Anfang länger leise bleiben, dann steiler hoch.' });
+    else items.push({ ok: true, key: 'loud', text: late >= L.SLOPE_RISING ? 'Erst langsam, dann immer steiler hoch. So soll es sein.' : 'Lautstärke steigt an.' });
   }
   // 6. Stimmlage und Stimmführung (nur an der gedehnten Stelle): Tonhöhe, Stimmabbrüche, Ruckeln
   const q = p && p.pitch;
@@ -369,26 +418,36 @@ function judge(t, word, L) {
   }
   if (p) {
     if (p.breakMax > L.VOICE_BREAK_MAX_SEC) items.push({ ok: false, key: 'voicebreak', text: 'Die Stimme setzt zwischendurch aus. Durchgehend schwingen lassen.' });
-    if (p.rough > L.ROUGH_MAX) items.push({ ok: false, key: 'rough', text: 'Die Lautstärke ruckelt. Ganz gleichmäßig lauter werden.' });
+    if (p.rough > L.ROUGH_MAX) items.push({ ok: false, key: 'rough', text: 'Die Lautstärke ruckelt. Ruhig und ohne Schwanken lauter werden.' });
   }
   // 7. Luft vor dem Laut (nur bei Wörtern, die mit Vokal oder stimmhaftem Laut beginnen; pro Wort ein-/ausschaltbar)
-  if (word.airCheck && t.airDur != null) {
+  if (word.airCheck && !voiceless && t.airDur != null) {
     const refAir = ref && ref.air != null ? ref.air : L.AIR_REF_DEFAULT_SEC, lim = Math.max(L.AIR_MIN_SEC, refAir + L.AIR_EXTRA_SEC);
     if (t.airDur > lim) items.push({ ok: false, key: 'airstart', text: 'Vor der Stimme kam Luft. Die Stimme sofort einsetzen lassen, ohne vorher auszuatmen.' });
     else items.push({ ok: true, key: 'airstart', text: 'Stimme setzt ohne Luft davor ein.' });
   }
   // 8. Einatmen hörbar (direkt vor dem Wort; wie der Luft-Check nur bei Wörtern mit Vokal/stimmhaftem Anfang, sonst ist Rauschen davor ein Mitlaut)
-  if (L.INHALE_HINT && word.airCheck && t.inhaleDur != null && t.inhaleDur >= L.INHALE_HINT_MIN_SEC)
+  if (L.INHALE_HINT && word.airCheck && !voiceless && t.inhaleDur != null && t.inhaleDur >= L.INHALE_HINT_MIN_SEC)
     items.push({ ok: false, key: 'inhale', text: 'Das Einatmen war hörbar. Ruhig und leise einatmen, dann weich einsetzen.' });
   const MAJOR = ['fast', 'whole', 'rest', 'break', 'hard', 'voicebreak'];
   items.forEach((i) => { if (!i.ok) i.sev = MAJOR.includes(i.key) ? 'major' : 'minor'; });
   const bad = items.filter((i) => !i.ok), level = !bad.length ? 'gut' : bad.some((i) => i.sev === 'major') ? 'nochmal' : 'fast';
   bad.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'major' ? -1 : 1));
-  return { pass: level === 'gut', level, items: [...bad, ...items.filter((i) => i.ok)], lo, hi };
+  return { pass: level === 'gut', level, tip: (items.find((i) => i.ok && i.tip) || {}).tip || '', items: [...bad, ...items.filter((i) => i.ok)], lo, hi };
 }
 
-// Beginnt das Wort mit Verschlusslaut direkt vor einem Vokal (Ta-, Ba-, Ki-)? Dann springt die Lautstärke von Natur aus.
-function stopStart(text) { const p = wordPhones(text); return p.length > 1 && 'PB'.includes(p[0].c) && p[1].c === 'V'; }
+// Ab welchem Buchstaben wird gedehnt? Erst ab dem ersten stimmhaften Laut, den man halten kann (Kehlkopf schwingt).
+// pre = alles davor, normal gesprochen (P in Polizei, Sch in Schnecke, B in Berlin), hold = erster gedehnter Laut (o, n, e),
+// voiceless = der Anfang ist stimmlos (p, t, k, f, s vor Mitlaut, sch, ch, h, z …)
+function wordVoice(text) {
+  const p = wordPhones(text); if (!p.length) return { pre: '', hold: text, voiceless: false };
+  let k = 0, pre = ''; while (k < p.length - 1 && 'PFHB'.includes(p[k].c)) pre += p[k++].g;
+  if (/^qu/i.test(text) && p[1] && p[2]) { pre = p[0].g + p[1].g; k = 2; }            // Qualle: das „u“ klingt wie ein kurzes w und gehört noch zum Anfang
+  let hold = p[k].g; if (/h$/i.test(hold) && /^[aeiouäöüy]/i.test(text.slice((pre + hold).length))) hold = hold.slice(0, -1);   // Uhu: „U“, nicht „Uh“
+  return { pre, hold, voiceless: 'PFH'.includes(p[0].c), stop: p.slice(0, k).every((x) => x.c === 'P') || /^qu/i.test(text) };   // stop: Anfang nur aus Verschlusslauten (kann man nicht dehnen, höchstens hauchen)
+}
+// Beginnt das Wort mit b, d, g direkt vor einem Vokal (Ba-, Do-)? Dann springt die Lautstärke von Natur aus. (Bei P, T, K wird erst ab der Stimme gemessen.)
+function stopStart(text) { const p = wordPhones(text); return p.length > 1 && p[0].c === 'B' && p[1].c === 'V'; }
 
 // Spektrogramm (Klangbild) zur Anzeige: Zeit x Frequenz, Helligkeit = Lautstärke
 function spectrogram(x, sr, maxHz) {
@@ -428,7 +487,7 @@ function wordPhones(text) {
     if (at('ng')) { push(2, 'N'); i += 2; continue; }
     if (at('nk')) { out.push({ g: orig[i], c: 'N' }); out.push({ g: orig[i + 1], c: 'P' }); i += 2; continue; }
     if (at('qu')) { out.push({ g: orig[i], c: 'P' }); out.push({ g: orig[i + 1], c: 'Z' }); i += 2; continue; }
-    if (at('ie') || at('ei') || at('ai') || at('au') || at('eu') || at('äu') || at('aa') || at('ee') || at('oo')) { push(2, 'V'); i += 2; continue; }
+    if (at('ie') || at('ei') || at('ai') || at('au') || at('eu') || at('äu') || at('aa') || at('ee') || at('oo') || at('ou')) { push(2, 'V'); i += 2; continue; }
     if (isV(c)) { push(1, 'V'); i += 1; continue; }
     if (c === 'h' && isV(pv)) { if (out.length) out[out.length - 1].g += orig[i]; i += 1; continue; }     // Dehnungs-h
     if (nx === c && !'aeiou'.includes(c)) { out.push({ g: orig.substr(i, 2), c: classOf(c, pv, t[i + 2]) }); i += 2; continue; }   // Doppelkonsonant = ein Laut
@@ -441,7 +500,7 @@ function wordPhones(text) {
     if (c === 'l') return 'L';
     if (c === 'm' || c === 'n') return 'N';
     if (c === 'f' || c === 'v' || c === 'ß') return 'F';
-    if (c === 's') return isV(nx) ? 'Z' : 'F';
+    if (c === 's') return isV(nx) && !(pv && 'ptk'.includes(pv)) ? 'Z' : 'F';     // Psychologie: stimmlos
     if (c === 'w' || c === 'j') return 'Z';
     if (c === 'h') return 'H';
     if (c === 'p' || c === 't' || c === 'k' || c === 'c' || c === 'q') return 'P';

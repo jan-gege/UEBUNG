@@ -2,7 +2,7 @@
 
 > Übergangsweise liegt der Quellcode auch hier unter `quellcode/` (statt `stottertherapie/quellcode/`), bis das private Repo `jan-gege/dehnuebung` erreichbar ist.
 
-Stand: 23.12.2026: neue Oberfläche mit fester Fußleiste (Speichern · Aufnehmen · Nächstes Wort), Kriterienzeile, eigener Versuch anhörbar, 369 Wörter, Auswertung neu geeicht (Einsatz, Rest, Stimmaussetzer), gleicher 60-Hz-Filter für Mikrofon, Dateien und CD-Vorlagen.
+Stand: 25.12.2026: Gedehnt und bewertet wird erst ab dem ersten stimmhaften Laut (P in Polizei zählt nicht), Zielkurve in Achterbahn-Form (lange unten, dann steil, oben gerade, Rest normal), neue Ansicht „Achterbahn“. Davor (23.12.2026): neue Oberfläche, 369 Wörter, Auswertung neu geeicht.
 
 ## 1. Worum es geht
 
@@ -58,6 +58,7 @@ stottertherapie/
     t/e2e13.js                Playwright (iPhone 13): Home-Bildschirm-Hinweis, Manifest/Icons, Export-Warnung, „normal“ nur 1 Fehler
     t/e2e14.js                Playwright: Aufräumen alter Versuche, ☆ Speichern/Entfernen, Live-Graph, neue Wortliste ersetzt alte Standardliste (braucht t/oldwords.txt, wird aus git erzeugt, nicht im Repo)
     t/mikrofon.js             alle CD-Beispiele über den Mikrofonweg statt aus der Datei (hat am 23.12.2026 die Fehleichung aufgedeckt)
+    t/bahn.js                 Achterbahn während einer Aufnahme beobachten (Messwerte und Bilder)
     t/sammlung/               große Prüfsammlung: resyn.py (baut sie), auswerten.sh/.js (Tabelle je Fehlerart), siehe Abschnitt 14b
     t/.gitignore              *.f32, *.wav, *.png, *.zip, *.csv, testset
 ```
@@ -75,10 +76,11 @@ stottertherapie/
 
 ### Ablauf für den Nutzer
 
-- **Kopfzeile** (Übungs- und Ergebnisseite): „Silben“, „Luft-Check“ (pro Wort), „Live“; blau = an. Rechts ★ mit Anzahl (gespeicherte Versuche) und ⚙.
+- **Kopfzeile** (Übungs- und Ergebnisseite): „Silben“, „Luft-Check“ (pro Wort), „Live“, „Achterbahn“ (die beiden letzten schließen sich aus); blau = an. Rechts ★ mit Anzahl (gespeicherte Versuche) und ⚙.
 - **Fußleiste `#dock`** (auf beiden Seiten an derselben Stelle): links `#markTher` „☆ Speichern / ★ Gespeichert“ (nur auf der Ergebnisseite sichtbar), Mitte der runde Knopf `#rec`, rechts `#next` „Nächstes Wort“. Darüber `#status` (sagt, was gerade passiert). Unter dem Knopf `#recCap` (sagt, was ein Tipp bewirkt): Sprechen / Nochmal / Moment / Abbrechen / Fertig. Der Pegel ist ein Ring um den Knopf (`--lvl`).
 - Nach einem Versuch starten „Nochmal“ und „Nächstes Wort“ die Aufnahme sofort. „Nächstes Wort“ vor dem ersten Versuch blättert nur; mitten in der Aufnahme bricht es ab und nimmt gleich das neue Wort auf.
-- **Ergebnisseite:** Stufe **Gut ✓ / Fast / Nochmal**, ein Satz (was war, was tun, ohne Zahlen), Kriterienzeile `#crit` (Einsatz, Dauer, Lauter, Stimme, Rest, Luft; ✓ passt, ! fast, ✗ nochmal; Antippen zeigt den Satz dazu), Graph, „▶ Anhören“ mit mitlaufender Linie, eingeklappt „Messwerte“ (du / gut).
+- **Ergebnisseite:** Stufe **Gut ✓ / Fast / Nochmal**, ein Satz (was war, was tun, ohne Zahlen), Kriterienzeile `#crit` (bei stimmlosem Anfang zuerst dieser, z. B. „P“; dann Einsatz, Dauer, Anstieg, Stimme, Rest, Luft; ✓ passt, ! fast, ✗ nochmal; Antippen zeigt den Satz dazu), Graph, „▶ Anhören“ mit mitlaufender Linie, eingeklappt „Messwerte“ (du / gut).
+- **Blauer Buchstabe im Wort** = ab hier dehnen (`word.voice.hold`), davor normal sprechen. Mit „Silben“ steht darunter der Satz dazu („P“ normal, ab „o“ dehnen, Rest normal).
 - `#fbNote`: „Besser als eben: … passt jetzt“ (Vergleich mit dem vorigen Versuch desselben Worts), Hinweis bei Übersteuerung (`CLIP_*`) oder lauter Umgebung (`NOISY_SNR_DB` 28).
 - **Strenge „normal“:** nur der wichtigste Fehler (Satz und Markierung im Graph), keine Kriterienzeile.
 - **iPhone in Safari (nicht als App):** einmalig ein Hinweis „Zum Home-Bildschirm“ (`#a2hs`, Merker `dehn_a2hs`).
@@ -96,6 +98,15 @@ stottertherapie/
 - Danach Resampling auf 22050 Hz (`ANALYSIS_SR`) mit OfflineAudioContext, dann `evaluateRecording`, `showResult` und `logPrepare`.
 - **Zwei Bedienstellen:** `RU` ist `UI_MAIN` (Knopf `#rec`, `#status`, Pegelring) oder `UI_TEST` (Knopf `#testRec`, `#testStatus`, `#testMeter`). `show()` schaltet um und bricht dabei eine laufende Aufnahme ab. `rec.mode === 'test'` heißt: nur speichern (`testFromRecording`), nicht bewerten. Klick-Logik in `recClick()`.
 
+## 6b. Achterbahn (Chip „Achterbahn“)
+
+- Idee aus der Therapie: langsam losfahren, dann immer steiler hoch, oben geradeaus und leicht runter, das Wort normal zu Ende sprechen.
+- `liveMode` ('0' aus, '1' Live-Graph, 'bahn' Achterbahn), dieselbe Fläche `#live`. Vor der Aufnahme steht dort schon die Bahn des Worts (`renderBahn`).
+- `newRide(word)` legt den Zustand an, `stepRide` rechnet jedes Bild weiter, `drawRide` zeichnet (grau = Zielbahn, blau = eigene Fahrt).
+- **Steigt nur mit Stimme:** `voiceNow` prüft am Analyser-Puffer, ob der Kehlkopf schwingt (gleicher Test wie `findVoiceStart`). Bis dahin rollt der Wagen nur geradeaus, auch bei lautem P oder langem Sch.
+- Höhe = Lautstärke im Verhältnis zur eigenen üblichen Spitze (`dehn_top`: letzte 5 Versuche; davor geschätzt, `RIDE_TOP_DB`). Oben fällt der Wagen nur langsam (`RIDE_FALL_TOP`), damit die Mitlaute im Rest ihn nicht hüpfen lassen.
+- Dehnt man länger als üblich, wartet der Gipfel (`R.T` wächst bis `RIDE_MAX_SEC`).
+
 ## 7. Auswertung
 
 ### evaluateRecording(raw, word)
@@ -103,12 +114,17 @@ stottertherapie/
 1. `normalizePeak`: auf den 99,5-%-Spitzenwert der 10-ms-RMS normieren (Ziel 0,3).
 2. `ref` = die ersten `NOISE_REF_SEC` = 0,5 s als Bezug für das Grundrauschen.
 3. `findWordRegion`: findet das Wort in der Aufnahme. 10-ms-Hüllkurve, 50 ms geglättet, Boden = 10-%-Perzentil. Hysterese: Start bei Boden + 14 dB, halten bei + 8 dB. Ränder werden bis + 5 dB erweitert (höchstens 1,5 s), Lücken bis 0,4 s überbrückt, Mindestlänge 0,2 s, 0,3 s Rand. Alles außerhalb wird weggeschnitten (Klopfen, Räuspern, Geräusche).
-4. `analyzeTake(Ausschnitt, 22050, SETTINGS, ref, Silbenzahl)`, dann `judge(t, {...word, airCheck: airOn(word)}, LIMITS)`.
+4. `analyzeTake(Ausschnitt, 22050, SETTINGS, ref, Silbenzahl, stimmloser Anfang)`, dann `judge(t, {...word, airCheck: airOn(word)}, LIMITS)`.
 5. Rückgabe `{t, j, audio}`; `audio` ist der rohe (nicht normierte) Wortausschnitt fürs Protokoll.
 
 ### analyzeTake (core2.js)
 
 - **Gleicher Filter überall (23.12.2026):** `highpass()` rechnet den 60-Hz-Hochpass der Mikrofonkette nach und läuft auch über hochgeladene Dateien und die CD-Vorlagen. Vorher waren die Vorlagen ungefiltert (tiefes Rumpeln auf der CD), dadurch wichen Einsatz-Tempo und Aussetzer vom Mikrofonweg ab.
+
+- **Ab welchem Laut (25.12.2026):** `wordVoice(text)` liefert `pre` (Anfang, der normal gesprochen wird: P, Sch, St, auch b/d/g, weil man sie nicht halten kann), `hold` (erster gedehnter Laut), `voiceless` (Anfang stimmlos), `stop` (Anfang nur aus Verschlusslauten). Für alle 369 Wörter von Hand durchgesehen.
+- **Stimmbeginn bei stimmlosem Anfang (`findVoiceStart`):** Tiefpass 900 Hz, 44-ms-Fenster, periodisch (r ≥ 0,65) und tiefer Anteil höchstens 8 dB unter dem Gesamtpegel, 40 ms am Stück. Grund: Der alte Test hielt ein langes „Sch“ oder „Z“ in 21–31 % der Fälle für Stimme (jetzt 11–12 %). Wörter mit stimmhaftem Anfang nutzen weiter den alten Test.
+- Bei stimmlosem Anfang ist `airDur` die Dauer dieses Anfangs (Stille bis `LEAD_GAP_SEC` gehört dazu), Einatmen wird dann nicht gesucht, und beim Einsatz zählt alles vor der Stimme als still.
+- **Form (`profile.half`):** Höhe nach der halben Dehnung im Verhältnis zur Spitze. CD-Kurven im Mittel 0,34 (größter Wert 0,67, Bla), gleichmäßige Steigung ca. 0,6, zu früh oben über 0,8.
 
 - **Rahmen:** 512 Samples, Hop 5 ms, Hann-Fenster, eigene FFT. 16 logarithmische Bänder von 100 bis 8000 Hz. `env` = Rahmen-RMS in dB.
 - **Grundrauschen:** Median der Ref-Rahmen, sofern plausibel (≤ 20-%-Perzentil + 3 dB), sonst 5-%-Perzentil. Dazu ein Rausch-Spektrum pro Band. Ist der Abstand Spitze − Rauschen unter `MIN_SNR_DB` = 12, ist die Aufnahme ungültig („quiet“).
@@ -119,7 +135,7 @@ stottertherapie/
   - Spektraler Fluss = RMS-Änderung über ±40 ms in dB/s, danach gleitender Median über 0,4 s.
   - „Langsam“ heißt Fluss < `SLOW_FLUX_MAX` = 55. Läufe ≥ 0,4 s, Lücken bis 0,25 s überbrückt (z. B. Verschlusslaute).
   - Ende der Dehnung `iSlowEnd` = Ende des letzten Laufs ≥ 0,6 s, sonst Ende des längsten Laufs.
-  - `slowDur = t(iSlowEnd) − t(iOn)`, `restDur = t(iOff) − t(iSlowEnd)`, `restFlux` = Median-Fluss im Rest.
+  - `slowDur = t(iSlowEnd) − tStart`; `tStart` = Beginn der Stimme (`tVoice`), nicht mehr der erste Laut, `restDur = t(iOff) − t(iSlowEnd)`, `restFlux` = Median-Fluss im Rest.
 - **Anstiegszeit (`rise`):** 10 → 90 % der Amplitude, bezogen auf den Pegel im Einsatzfenster. Dazu `overshoot` (Anfangsspitze).
 - **Stimmhaftigkeit (`voicedFlags`):** normierte Autokorrelation im Bereich 70–400 Hz, r ≥ 0,55, nur bei Pegel ≥ Rauschen + 8 dB. Optionale Parameter `minAbove, i0, i1` werden für den Luft-Check genutzt.
 - **`profile`:** nur über die stimmhaften Rahmen der gedehnten Stelle (Kern, höchstens 15 dB unter der Spitze):
@@ -155,6 +171,7 @@ stottertherapie/
 
 | key | Bedingung | Schwere |
 |---|---|---|
+| `lead` | stimmloser Anfang länger als `LEAD_MAX_SEC` 0,4 s (in „normal“ 0,6). Text je nach `stop`: „zu lange Luft“ (P, T, K) oder „war gedehnt“ (Sch, F, Z) | minor |
 | `whole` | mehrsilbig und (slowDur > hi oder slowDur > `WHOLE_WORD_SEC` 3,0 bei fehlendem Rest) | major |
 | `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,6 (vor 03.12.2026: 0,5) | major |
 | `short` | slowDur < min(`SHORT_MIN_SEC` 0,8; lo), nur wenn `SHORT_HINT` (seit 03.12.2026 wieder an, aber mit 0,8 s statt 1,0 s). Verlauf: 29.11. aus, weil gut prolongierte Versuche zu oft „zu kurz“ bekamen; 03.12. wieder an, weil mittelmäßige Versuche „sehr gut“ bekamen. Text „Etwas kurz gedehnt (x s). Für „Gut“ mindestens 0,8 s.“ | minor |
@@ -162,10 +179,11 @@ stottertherapie/
 | `rest` | mehrsilbig: (tailLen < `REST_TAIL_MIN_SEC` 0,05 s und restDur < `REST_MIN_SEC` 0,2 s und tailFlux < `REST_TAIL_FLUX` 125) oder (restFlux < 45 bei restDur > 0,3 s). Bis 23.12.2026 galt 0,25 s je Silbe; das meldete bei zügig gesprochenem Rest in über der Hälfte der Fälle falsch „Rest fehlt“. | major |
 | `restslow` | Rest pro Silbe > 0,9 s, oder Rest > 0,8 s + 0,22 s je weiterer Silbe bei restFlux < 90 | minor |
 | `break` | Pause ≥ `BREAK_FAIL_SEC` 0,5 s | major |
-| `hard` | startRel > `START_HARD_DB` 3,5; oder schlagartig (Einsatz > `ONSET_RATE` 150 dB/s bzw. 110 % der eigenen Vorlage) und startRel > `ONSET_HARD_DB` 1,0. Bei Verschlusslaut + Vokal am Anfang (`stopStart`, z. B. Ber-, Ta-) zählt nur die erste Bedingung. | major |
+| `hard` | startRel > `START_HARD_DB` 3,5; oder schlagartig (Einsatz > `ONSET_RATE` 150 dB/s bzw. 110 % der eigenen Vorlage) und startRel > `ONSET_HARD_DB` 1,0. Bei b/d/g + Vokal am Anfang (`stopStart`, z. B. Ber-) zählt nur die erste Bedingung (p/t/k seit 25.12.2026 nicht mehr ausgenommen, weil dort ab der Stimme gemessen wird). | major |
 | `onset` | schlagartig und startRel > `ONSET_FULL_DB` −0,3 (in „normal“ aus) | minor |
 | `fade` | slopeLate < −2, oder endRel < −3 und slope < −2 | minor |
 | `flat` | slopeLate < `SLOPE_MIN` 1,8 dB/s (CD min 3,2; in „normal“ aus) | minor |
+| `early` | half > `HALF_MAX` 0,7 = zu früh oben (in „normal“ aus). Zwischen `HALF_TIP` 0,55 und 0,7 bleibt es „Gut“, aber mit Tipp | minor |
 | `pitch` | Sprünge > 0 oder Wackeln > 0,16 Halbtöne (vorher 0,18; CD max 0,14) | minor |
 | `air` | Tonhöhe sackt ab, drift < −4,5 Halbtöne (vorher −5,5; CD min −3,7) („Luft wird knapp“) | minor |
 | `voicebreak` | breakMax > 0,2 s | major |
@@ -189,7 +207,7 @@ stottertherapie/
 - Der Rest des Wortes ist nur noch **ein** Kästchen (die Aufteilung auf Silben war geschätzt); passt das Wort nicht hinein, steht dort „Rest“.
 - **`drawPlot`** (Canvas, gibt die Umrechnung Zeit → x für die mitlaufende Linie zurück):
   - Blau: eigene Lautstärkekurve.
-  - Grün gefüllt: Zielkurve aus `targetCurve`. Sie beginnt leise und steigt mit `ref.slope` (begrenzt auf 3–8, sonst 5 dB/s) bis zur Zieldauer an, dann folgt ein kurzer Abfall.
+  - Grün gefüllt: Zielkurve aus `targetCurve`, erst ab der Stimme. Form `trackH(u)` = 0,15 + 0,2·u + 0,65·u⁵ (Mittel der 16 CD-Kurven: nach 50 % der Zeit ca. 34 % Höhe, nach 80 % ca. 49 %), danach oben gerade und leicht runter für den Rest des Worts. Alle Zahlen als `TRACK_*` in SETTINGS.
   - Senkrechte Linien „Start“ und „Ende Dehnung“ (Ende nur bei slowDur ≥ 0,3 s); die Achse beginnt bei 0 s am Anfang des Ausschnitts.
   - Violetter Punkt mit gestrichelter Linie „Schleifpunkt“ bei `tGrip` (auch in der Legende); Zeit dazu unter „Messwerte“.
   - Bei `airstart`-Fehler ein orange gefülltes Feld „Luft“ von `tAir` bis `tVoice`, bei `inhale` ein graues Feld „Einatmen“.
@@ -200,6 +218,7 @@ stottertherapie/
 - Zwei MP3-Tracks einer Übungs-CD: Track „Silben mit zwei Mitlauten“ und Track „Antwort mit einem Wort“.
 - Umgewandelt mit `ffmpeg -i X.mp3 -ac 1 -ar 22050 -f f32le silben.f32` bzw. `antwort.f32`. **Nicht im Repo** (Urheberrecht). Für refpass, genref und mktestset müssen sie neu bereitgestellt werden.
 - `segs.json` = automatisch gefundene Abschnitte. Genutzte Indizes: silben 5 Fra, 7 Pro, 9 Krie, 11 Bla, 13 Glei, 16 Tra, 18 Frei, 20 Bru, 22 Dra, 24 Flo, 26 Schlie, 28 Gra, 30 Troll; antwort 3 Berlin, 6 Milch; „zwei“ = antwort 29,66–33,30 s. Ungerade Indizes ab 15 auf „silben“ sind normal schnell gesprochen (Negativbeispiele).
+- **Seit 25.12.2026 fehlen die Aufnahmen in der Arbeitsumgebung.** refpass, genref, mktestset und mikrofon.js konnten mit der neuen Auswertung noch nicht laufen. In refwords.json wurde bei krie und flo die `slowDur` von Hand um den stimmlosen Anfang gekürzt (1,55 bzw. 1,67 s); nach dem erneuten Bereitstellen `genref.js` und `refpass.js` laufen lassen.
 - Gemessen (mit 60-Hz-Filter): Dehnung 1,7–3,0 s, normale Silben 0,53–0,82 s, Einsatz 86–237 dB/s.
 
 ## 10. Luft-Check pro Wort
@@ -207,6 +226,7 @@ stottertherapie/
 - Standard aus dem ersten Laut: an, wenn `wordPhones(text)[0].c` in `SETTINGS.AIR_START_CLASSES` = `'VNLRZ'` liegt (Vokal, m/n, l, r, w/j/stimmhaftes s).
 - b/d/g sind standardmäßig aus, weil der Verschluss sonst als Luft gemessen würde. 
 - Eigene Wahl in `localStorage['dehn_air']` = `{"Wort": true|false}`. Entspricht die Wahl dem Standard, wird der Eintrag gelöscht.
+- Bei stimmlosem Anfang gibt es keinen Luft-Check, dort prüft `lead` die Dauer des Anfangs.
 - Chip „Luft-Check“ blau = an. „Luft vor der Stimme“ steht nur dann unter „Messwerte“.
 
 ## 11. Übungsprotokoll
@@ -269,7 +289,7 @@ stottertherapie/
 
 ## 13. localStorage-Schlüssel
 
-`dehn_words` (eigene Wortliste; wird nur noch gespeichert, wenn sie vom Standard abweicht, und beim Start verworfen, wenn sie einer alten Standardliste entspricht: Prüfsummen in `WORDS_OLD_DEFAULTS`, bei jeder Änderung von `WORDS_DEFAULT` die alte Prüfsumme dort ergänzen), `dehn_live` (Live-Graph an), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort), `dehn_a2hs` (Home-Bildschirm-Hinweis schon gezeigt).
+`dehn_words` (eigene Wortliste; wird nur noch gespeichert, wenn sie vom Standard abweicht, und beim Start verworfen, wenn sie einer alten Standardliste entspricht: Prüfsummen in `WORDS_OLD_DEFAULTS`, bei jeder Änderung von `WORDS_DEFAULT` die alte Prüfsumme dort ergänzen), `dehn_live` ('1' Live-Graph, 'bahn' Achterbahn, '0' aus), `dehn_top` (Spitzenpegel der letzten 5 Versuche, für die Höhe der Achterbahn), `dehn_syl` (Silben an), `dehn_strict` (streng/normal), `dehn_air` (Luft-Check pro Wort), `dehn_a2hs` (Home-Bildschirm-Hinweis schon gezeigt).
 
 ## 14. Tests ausführen
 
@@ -320,6 +340,17 @@ for k in 0 1 2 3; do node mikrofon.js $k 4 & done; wait   # alle 15 CD-Beispiele
 | Absinken der Tonhöhe erkannt | 32 % | 32 % |
 | ganzes Wort langsam, trotzdem „Gut“ (soll klein sein) | 65 % | 46 % |
 
+- **Neuer Aufbau 25.12.2026** (`hole.py`, `waehle.py`, dann `JEDES=2 python3 resyn.py ORDNER`): 343 Wörter, gleichmäßig über alle Anfangslaute. Der stimmlose Anfang bleibt jetzt so laut und schnell wie im normalen Wort, „gut“ folgt der CD-Form. Neue Arten: good2 (erster stimmhafter Laut gehalten), linear, early, leadlong. Gegenprobe (HALF=1, 155 Wörter), Stand 23.12. → 25.12.:
+
+| Art | vorher | jetzt |
+|---|---|---|
+| saubere Dehnung → „Gut“ | 94 % | 94 % |
+| stimmloser Anfang gedehnt erkannt | 0 % | 80 % |
+| harter Einsatz erkannt | 73 % | 80 % |
+| sofort oben, dann gleich laut erkannt | 95 % | 97 % |
+| Rest fehlt / Aussetzer / Tonsprung erkannt | 73 / 88 / 92 % | 73 / 88 / 92 % |
+| ganzes Wort langsam, trotzdem „Gut“ (soll klein sein) | 54 % | 55 % |
+
 - **Schwächen:** ganzes Wort leicht verlangsamt und Absinken der Tonhöhe werden oft übersehen. Bei lauter Umgebung (22 dB Abstand) wird Luft vor der Stimme kaum noch erkannt.
 - **Grenze der Aussage:** Die Sammlung ist künstlich aus echten Stimmen gebaut und nicht von einem Logopäden beurteilt. Sie zeigt, ob die Messung stimmt, nicht, ob ein Logopäde genauso urteilt.
 - **Literatur zum Einsatz:** „Gentle onset“ bei /a/ langsamer als 52,3 dB/s (Mallard u. a. 1982, https://pubmed.ncbi.nlm.nih.gov/7120968/, nur Kurzfassung gelesen). Als Grenze hier nicht übernommen, weil auch die CD-Vorbilder schneller einsetzen (andere Messweise, Mitlaute am Anfang).
@@ -336,6 +367,7 @@ for k in 0 1 2 3; do node mikrofon.js $k 4 & done; wait   # alle 15 CD-Beispiele
 
 ## 16. Grenzen und offene Punkte
 
+- Achterbahn, Regel „ab der Stimme“ und neue Zielkurve (25.12.2026) sind nur mit künstlich gedehnten echten Stimmen im Browser geprüft, nicht auf einem iPhone, nicht mit den CD-Aufnahmen und nicht von einem Logopäden.
 - Keine echte Worterkennung; Grenzen zwischen Vokal, l, r, m, n sind unsicher.
 - Lautes, gleichmäßiges Hintergrundgeräusch lässt sich nicht herausfiltern.
 - Auf dem echten iPhone nur vom Nutzer selbst getestet. Luft-Check, Einatmen, Protokoll, Testmodus und Home-Bildschirm sind nur im Browser mit künstlichen Aufnahmen getestet. Auch die neue Oberfläche, „▶ Anhören“ und die neue Eichung (23.12.2026) sind noch nicht auf einem echten iPhone geprüft; die Wiedergabe kann dort bei offenem Mikrofon leiser sein.
