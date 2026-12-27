@@ -346,15 +346,14 @@ const SETTINGS = {
   RIDE_POW: 0.6,               // Gas = Lautstärke hoch 0,6: so empfindet das Ohr Lautstärke (Stevens)
   RIDE_TIME_SEC: 1.8,          // so lange dauert die Fahrt zum Gipfel bei normalem Lauterwerden, bis deine übliche Dehnungsdauer bekannt ist (Mitte der letzten 5 Versuche) …
   RIDE_TIME_MIN: 1.2, RIDE_TIME_MAX: 3,   // … in diesen Grenzen
-  RIDE_PUSH: 0.4,              // eigener Antrieb: so viel vom Normaltempo fährt er immer, solange die Stimme klingt (0 = nur Stimme, 1 = Stimme egal)
-  RIDE_GAS: 1.5,               // so viel Normaltempo kommt bei voller Lautstärke dazu (leise fast nichts): größer = Stimme spürbarer
+  RIDE_PUSH: 0.5,              // eigener Antrieb: so viel vom Normaltempo fährt er immer, solange die Stimme klingt (0 = nur Stimme, 1 = Stimme egal)
+  RIDE_GAS: 1.4,               // so viel Normaltempo kommt bei voller Lautstärke dazu (leise fast nichts): größer = Stimme spürbarer
   RIDE_CARRY: 0.8,             // ab 80 % des Wegs trägt ihn der Schwung auch ohne Stimme über den Gipfel, darunter rollt er zurück
+  RIDE_EASE: 8,                // so weich ändert er sein Tempo: kleiner = träger und schwerer, größer = direkter (8 = aus dem Stand in rund 0,5 s auf Tempo). Auch die Beschleunigung beginnt immer bei null
   RIDE_WIN_SEC: 0.04, RIDE_SMOOTH_SEC: 0.06,   // Lautstärke aus den letzten 0,04 s (das Neueste zählt am meisten), danach geglättet
   RIDE_VOICE_SEC: 0.025,       // so lange muss die Stimme schwingen, bis er losfährt (gegen P, Sch und Klopfen; in der ersten halben Sekunde doppelt so lange)
-  RIDE_KICK: 0.9,              // Anschub: mit so viel vom Normaltempo fährt er im selben Bild los, in dem die Stimme erkannt wird
-  RIDE_KICK_SEC: 0.1, RIDE_EASE_SEC: 0.22,   // so träge wird er schneller: beim Losfahren sofort, danach weich (größer = ruhiger)
-  RIDE_SPEED_BACK: 170, RIDE_FALL: 1000, RIDE_BRAKE: 1300,   // Zurückrollen höchstens so schnell (Bildpunkte/s) · Gefälle zieht so stark · Bremse im Auslauf
-  RIDE_SPEED_TOP: 45,          // oben rollt er gemütlich weiter, während du das Wort normal zu Ende sprichst
+  RIDE_SPEED_TOP: 60, RIDE_SPEED_OVER: 130,   // Tempo über den Gipfel, solange du sprichst · wenn das Wort zu Ende ist
+  RIDE_FALL: 760, RIDE_BACK: 400,             // Schwerkraft bei der Abfahrt · beim Zurückrollen (Bildpunkte/s²)
   RIDE_QUIET_SEC: 0.2,         // so lange still = Wort zu Ende: oben → Abfahrt, sonst zurück zum Start
   LIVE_WINDOW_SEC: 4,          // Live-Graph: so viele Sekunden sichtbar (danach läuft er mit)
   LIVE_FLOOR_DB: 6,            // … leiser als so viele dB über dem Grundrauschen = Nulllinie
@@ -1021,7 +1020,7 @@ function setLiveMode(m) { liveMode = liveMode === m ? '0' : m; store.set('dehn_l
 function renderBahn() {   // Knöpfe und, bei Achterbahn, die Bahn mit dem Wagen am Start
   const on = liveMode === 'bahn'; $('liveBtn').classList.toggle('on', liveMode === '1'); $('bahnBtn').classList.toggle('on', on);
   if (rec) return; $('live').hidden = true; $('ride').hidden = !on; $('dock').classList.toggle('fix', on && !$('screenMain').hidden);
-  if (on && cur) { buildRide(); rideLabels(cur); drawRide(newRide()); }
+  if (on && cur) { buildRide(); rideLabels(cur); rideIdle(); }
 }
 $('liveBtn').addEventListener('click', () => { setLiveMode('1'); setStatus(liveMode === '1' ? 'Live-Graph an: Beim Sprechen siehst du, wie die Lautstärke ansteigt.' : 'Live-Graph aus.'); });
 $('bahnBtn').addEventListener('click', () => { setLiveMode('bahn'); setStatus(liveMode === 'bahn' ? 'Deine Stimme schiebt den Wagen: je lauter, desto mehr Schub.' : 'Achterbahn aus.'); });
@@ -1068,15 +1067,15 @@ const RAIL = (() => {
     ends.push(s);
   }
   const at = (v) => { let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].s <= v) lo = m; else hi = m; } const a = pts[lo], b = pts[hi], k = clamp((v - a.s) / (b.s - a.s || 1), 0, 1); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
-  return { pts, at, len: s, start: ends[0] - 10, top: ends[1], drop: ends[2], end: ends[3] + 14 };
+  return { pts, at, len: s, start: ends[0] - 10, top: ends[1], drop: ends[2], end: s - 1 };
 })();
 function rideTime() {   // deine übliche Dehnungsdauer: danach richtet sich das Grundtempo
   let a = []; try { a = JSON.parse(store.get('dehn_len', '[]')) || []; } catch (e) { a = []; } return a.length ? clamp(median(a), SETTINGS.RIDE_TIME_MIN, SETTINGS.RIDE_TIME_MAX) : SETTINGS.RIDE_TIME_SEC;
 }
-const newRide = () => ({ phase: 'start', on: false, vRun: 0, vPk: 0, quiet: 0, loud: 0, gas: 0, age: 0, s: RAIL.start, v: 0, ts: 0, per: 1000 / 60, sec: rideTime() });
+const newRide = () => ({ phase: 'start', on: false, vRun: 0, vPk: 0, quiet: 0, loud: 0, gas: 0, s: RAIL.start, v: 0, a: 0, ts: 0, per: 1000 / 60, sec: rideTime() });
 function rideHome(R) { Object.assign(R, { phase: 'start', on: false, vRun: 0 }); }   // rollt von selbst zurück, springt nicht
-function rideDt(R, ts) {   // Zeit seit dem letzten Bild in s. Safari rundet auf ganze ms: normale Bilder zählen darum gleich lang, nur echte Aussetzer anders
-  const raw = R.ts ? clamp(ts - R.ts, 1, 50) : R.per; R.ts = ts; const ok = Math.abs(raw - R.per) < 0.3 * R.per; R.per += (raw - R.per) * (ok ? 0.05 : 0.2); return (ok ? R.per : raw) / 1000;
+function rideDt(R, ts) {   // Zeit seit dem letzten Bild in s. Safari rundet auf ganze ms: normale Bilder zählen darum gleich lang. Hängt das Handy kurz, macht der Wagen eine winzige Pause, statt nachzuspringen
+  const raw = R.ts ? clamp(ts - R.ts, 1, 50) : R.per; R.ts = ts; const ok = Math.abs(raw - R.per) < 0.3 * R.per; R.per += (raw - R.per) * (ok ? 0.05 : 0.2); return (ok ? R.per : Math.min(raw, 1.25 * R.per)) / 1000;
 }
 function rideHeight(amp, top, floorDb) { const n = Math.pow(10, floorDb / 20); return Math.sqrt(Math.max(0, amp * amp - n * n)) / top; }   // Raumgeräusch abziehen, 1 = Gipfel
 function rideFloor(Q, db, sec, cap) {   // Raumgeräusch laufend mitmessen (leisestes Fünftel seit dem Start), statt erst eine Sekunde zu warten. old = Wert vom letzten Mal, falls sofort gesprochen wird
@@ -1091,22 +1090,36 @@ function rideAmp(buf, sr) {   // Lautstärke am Ende des Puffers. Weiches Fenste
   return Math.sqrt(s / w);
 }
 function stepRide(R, dt, amp, speech, voiced, need) {   // amp = Lautstärke (1 = deine übliche am Gipfel), speech = etwas zu hören, voiced = Stimme schwingt, need = so viele s muss sie das
-  // Die Stimme schiebt, sie setzt nicht den Ort: Solange sie klingt, fährt er mit eigenem Antrieb vorwärts, und die Lautstärke gibt Gas. Er bleibt darum nie stehen und springt nie.
-  const S = SETTINGS, H = RAIL.top - RAIL.start, V = H / R.sec, crest = RAIL.top - 25; amp = Math.min(1.25, amp ** S.RIDE_POW); R.quiet = speech ? 0 : R.quiet + dt;
-  if (!R.on) { R.vRun = voiced && amp >= 0.8 * R.vPk ? R.vRun + dt : 0; R.vPk = voiced ? Math.max(amp, 0.8 * R.vPk) : 0; /* ein Klopfen klingt sofort ab, Stimme bleibt oder wächst */ if (R.phase === 'start' && voiced && R.vRun >= need) { R.on = true; R.phase = 'hoch'; R.loud = amp; R.age = 0; R.v = Math.max(R.v, S.RIDE_KICK * V); } }
-  if (R.on && speech) R.loud += (amp - R.loud) * (1 - Math.exp(-dt / S.RIDE_SMOOTH_SEC)); R.age += dt;                       // kurze Aussetzer: Gas bleibt stehen
+  // Die Stimme schiebt, sie setzt nicht den Ort. Bewegt wird wie eine echte Bahn: Kräfte ändern die Beschleunigung, die das Tempo, das den Ort. Nichts davon springt je.
+  const S = SETTINGS, H = RAIL.top - RAIL.start, V = H / Math.max(0.9, R.sec - 1 / S.RIDE_EASE); amp = Math.min(1.25, amp ** S.RIDE_POW); R.quiet = speech ? 0 : R.quiet + dt;   // die Zeit zum Anfahren ist eingerechnet
+  if (!R.on) { R.vRun = voiced && amp >= 0.8 * R.vPk ? R.vRun + dt : 0; R.vPk = voiced ? Math.max(amp, 0.8 * R.vPk) : 0; /* ein Klopfen klingt sofort ab, Stimme bleibt oder wächst */ if (R.phase === 'start' && voiced && R.vRun >= need) { R.on = true; R.phase = 'hoch'; R.loud = amp; } }
+  if (R.on && speech) R.loud += (amp - R.loud) * (1 - Math.exp(-dt / S.RIDE_SMOOTH_SEC));                                    // kurze Aussetzer: Gas bleibt stehen
   R.gas += ((R.on && speech && R.phase !== 'ab' ? R.loud : 0) - R.gas) * (1 - Math.exp(-dt / 0.05));                         // nur für den sichtbaren Schub hinter dem Zug
   const still = R.quiet >= S.RIDE_QUIET_SEC;
-  if (R.phase === 'hoch') { if (R.s >= crest) R.phase = 'oben'; else if (still) { if (R.s - RAIL.start >= S.RIDE_CARRY * H) R.phase = 'oben'; else rideHome(R); } }
-  if (R.phase === 'oben' && still && R.s >= RAIL.top) R.phase = 'ab';
-  const n = Math.max(1, Math.ceil(dt * 480)), h = dt / n, up = V * (S.RIDE_PUSH + S.RIDE_GAS * R.loud * R.loud), ease = R.age < 0.25 ? S.RIDE_KICK_SEC : S.RIDE_EASE_SEC;
+  if (R.phase === 'hoch') { if (R.s >= RAIL.top - 60) R.phase = 'oben'; else if (still) { if (R.s - RAIL.start >= S.RIDE_CARRY * H) R.phase = 'oben'; else rideHome(R); } }
+  if (R.phase === 'oben' && R.s >= RAIL.drop - 14) R.phase = 'ab';   // ab hier zieht die Schwerkraft
+  const n = Math.max(1, Math.ceil(dt * 480)), h = dt / n, w = S.RIDE_EASE, goal = R.phase === 'hoch' ? V * (S.RIDE_PUSH + S.RIDE_GAS * R.loud * R.loud) : still ? S.RIDE_SPEED_OVER : S.RIDE_SPEED_TOP;
   for (let i = 0; i < n; i++) {
-    if (R.phase === 'start') { const g = clamp(64 * (RAIL.start - R.s) - 16 * R.v, -520, 1400); R.v = Math.max(-S.RIDE_SPEED_BACK, R.v + g * h); }   // rollt weich an und weich aus
-    else if (R.phase === 'ab') { const g = (RAIL.at(R.s + 2).y - RAIL.at(R.s - 2).y) / 4; R.v = Math.min(R.v + (S.RIDE_FALL * g + 160) * h, Math.sqrt(2 * S.RIDE_BRAKE * Math.max(0, RAIL.end - R.s))); }   // fällt mit dem Gefälle, bremst im Auslauf
-    else { const over = R.phase === 'oben' && still, goal = over ? Math.max(90, R.v) : R.phase === 'oben' ? S.RIDE_SPEED_TOP : up; R.v += (goal - R.v) * (1 - Math.exp(-h / ease));
-      if (!over) R.v = Math.min(R.v, S.RIDE_SPEED_TOP / 12 * Math.max(0, Math.min(RAIL.drop - R.s, 12)) + 4 * Math.max(0, RAIL.drop - 12 - R.s)); }   // oben: weich langsamer werden, am Rand der Abfahrt warten, bis das Wort zu Ende ist
-    R.s += R.v * h; if (R.s <= RAIL.start) { R.s = RAIL.start; R.v = Math.max(0, R.v); } if (R.s >= RAIL.end) { R.s = RAIL.end; R.v = 0; }
+    if (R.phase === 'hoch' || R.phase === 'oben') R.a += (w * w * (goal - R.v) - 2 * w * R.a) * h;                           // Kettenzug: weich auf das Wunschtempo
+    else {
+      const d = R.s - RAIL.start, slope = (RAIL.at(R.s + 3).y - RAIL.at(R.s - 3).y) / 6;                                      // > 0 = bergab
+      const pull = R.phase === 'ab' ? S.RIDE_FALL * slope - 0.25 * R.v : clamp(-9 * d - 6 * R.v, -S.RIDE_BACK, S.RIDE_BACK * 1.5);   // Abfahrt mit etwas Reibung · zurück zum Bahnsteig, dort weich gebremst
+      R.a += (pull - R.a) * (1 - Math.exp(-h / 0.07));
+    }
+    R.v += R.a * h; R.s += R.v * h;
+    if (R.s >= RAIL.end) { if (R.next) Object.assign(R, RIDE_IN, { next: false }); else { R.s = RAIL.end; R.v = R.a = 0; } }   // rechts aus dem Bild gefahren
   }
+}
+const RIDE_IN = { phase: 'start', s: RAIL.start - 75, v: 150, a: 0 };   // rollt von links in den Bahnhof
+let rideNow = null;   // der Zug, den man gerade sieht. Neue Aufnahme oder neues Wort: derselbe Zug fährt weiter, er wird nie umgesetzt
+function nextRide() {
+  const o = rideNow, R = newRide(); if (o) { if (o.s >= RAIL.end) Object.assign(R, RIDE_IN); else Object.assign(R, { s: o.s, v: o.v, a: o.a }, o.phase === 'ab' ? { phase: 'ab', next: true } : null); }
+  return rideNow = R;
+}
+function rideIdle() {   // ohne Aufnahme: zu Ende rollen und am Bahnsteig stehen bleiben
+  const R = nextRide(); drawRide(R);
+  const f = (ts) => { if (rec || rideNow !== R || $('ride').hidden) return; stepRide(R, rideDt(R, ts), 0, false, false, 1); drawRide(R); if (Math.abs(R.s - RAIL.start) > 0.1 || Math.abs(R.v) > 0.5) requestAnimationFrame(f); };
+  if (R.s !== RAIL.start) requestAnimationFrame(f);
 }
 let rideEl = null;
 function buildRide() {   // einmal zeichnen. Danach werden nur fertige Ebenen verschoben, nichts wird neu gemalt (sonst ruckelt es auf dem iPhone)
@@ -1144,7 +1157,7 @@ function drawRide(R) {   // Maße in % der jeweiligen Ebene (Wagen 48 × 48, Kup
   const k = (p, d) => [p.x + d * Math.cos(p.w) + 7 * Math.sin(p.w), p.y + d * Math.sin(p.w) - 7 * Math.cos(p.w)], [ax, ay] = k(pos[0], 11), [bx, by] = k(pos[1], -11);
   put(E.link, ((ax + bx) / 2 - 5) / 0.1, ((ay + by) / 2 - 1.25) / 0.025, Math.atan2(by - ay, bx - ax), Math.hypot(bx - ax, by - ay) / 10);
   const [jx, jy] = k(pos[0], -14); put(E.jet, (jx - 44) / 0.44, (jy - 2.5) / 0.05, pos[0].w, Math.min(1, R.gas));   // Schubstreifen hinter dem Zug (44 × 5): so lang wie die Stimme laut
-  const x = pos[1].x / 3.44; put(E.way, x - 100, 0); put(E.wayIn, 100 - x, 0);   // blaue Fahrspur: Fenster bis zum Wagen, der Inhalt bleibt stehen (die Schiene läuft überall nach rechts)
+  const x = Math.min(100, pos[1].x / 3.44); put(E.way, x - 100, 0); put(E.wayIn, 100 - x, 0);   // blaue Fahrspur: Fenster bis zum Wagen, der Inhalt bleibt stehen (die Schiene läuft überall nach rechts)
   $('ride').classList.toggle('up', R.phase === 'ab'); $('ride').classList.toggle('done', R.phase === 'ab' || (R.phase === 'oben' && R.s > RAIL.top - 25));
 }
 
@@ -1205,8 +1218,8 @@ async function startRecording() {
   an.fftSize = 2048; mute.gain.value = 0; const chunks = [], t0 = performance.now();   // 2048 Werte für die Tonhöhe, Pegel wie bisher aus den letzten 1024
   proc.onaudioprocess = (e) => { const c = new Float32Array(e.inputBuffer.getChannelData(0)); c.ms = performance.now() - t0; chunks.push(c); };   // ms = Zeit seit dem Antippen; der Anfang (Klick) fällt am Ende weg, siehe skip
   src.connect(hp); hp.connect(an); hp.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-  rec = { mode: RU.mode, phase: 'arm', t0, chunks, nodes: [src, hp, proc, mute], sr: ctx.sampleRate, base: [], voiceMs: 0, silenceMs: 0, voicedTotal: 0, speakStart: 0, last: performance.now(), baseDb: -70, skip: SETTINGS.REC_SKIP_MS, quiet: { v: [] }, fl: -60, early: 0, on: 0, wait: midWord }; midWord = false;
-  const live = liveMode === '1' && rec.mode === 'main' ? { pts: [], start: 0, lastT: -1 } : null; rec.ride = liveMode === 'bahn' && rec.mode === 'main' ? newRide() : null;
+  rec = { mode: RU.mode, phase: 'arm', t0, chunks, nodes: [src, hp, proc, mute], sr: ctx.sampleRate, base: [], voiceMs: 0, silenceMs: 0, voicedTotal: 0, speakStart: 0, last: performance.now(), baseDb: -70, skip: SETTINGS.REC_SKIP_MS, quiet: { v: [] }, fl: -60, early: 0, on: 0, wait: midWord, calm: 0 }; midWord = false;
+  const live = liveMode === '1' && rec.mode === 'main' ? { pts: [], start: 0, lastT: -1 } : null; rec.ride = liveMode === 'bahn' && rec.mode === 'main' ? nextRide() : null;
   $('live').hidden = !live; if (live) drawLive(live); if (rec.ride) drawRide(rec.ride);
   setRecUI(rec.mode === 'test' || rec.wait ? 'arm' : 'listen'); if (rec.mode === 'test') setStatus('Kurz still sein …');
   const buf = new Float32Array(an.fftSize), thr = { arm: SETTINGS.REC_ARM_MS, noVoice: 20000, silence: SETTINGS.REC_SILENCE_MS, minVoice: SETTINGS.REC_MIN_VOICE_MS, maxSpeak: SETTINGS.REC_MAX_SPEAK_MS };
@@ -1215,8 +1228,8 @@ async function startRecording() {
     const now = performance.now(), dtMs = now - rec.last; rec.last = now;
     an.getFloatTimeDomainData(buf); let s = 0; const nLvl = 1024; for (let i = buf.length - nLvl; i < buf.length; i++) s += buf[i] * buf[i];
     const db = 20 * Math.log10(Math.sqrt(s / nLvl) + 1e-6), el = now - rec.t0;
-    const riding = rec.ride && rec.ride.on; if (rec.mode === 'main' && (rec.phase === 'arm' || rec.ride && rec.phase === 'listen') && !riding) rec.fl = rideFloor(rec.quiet, db, el / 1000, rec.wait);   // Raumgeräusch bis zur Stimme laufend messen
-    if (rec.wait && (db < rec.fl + SETTINGS.REC_SILENCE_DB && el > SETTINGS.REC_TAP_MS || el > 3000)) rec.wait = false;   // mitten im Wort weitergeblättert: erst den Rest davon abwarten
+    const riding = rec.ride && rec.ride.on; if (rec.mode === 'main' && (rec.phase === 'arm' || rec.phase === 'listen') && !riding) { rec.fl = rideFloor(rec.quiet, db, el / 1000, rec.wait); if (rec.phase === 'listen') rec.baseDb = Math.min(rec.baseDb, rec.fl + 4); }   // Raumgeräusch bis zur Stimme laufend messen
+    if (rec.wait) { rec.calm = db > -100 && db < rec.fl + SETTINGS.REC_SILENCE_DB && el > SETTINGS.REC_TAP_MS ? rec.calm + 1 : 0; if (rec.calm >= 6 || el > 3000) rec.wait = false; }   // mitten im Wort weitergeblättert: erst den Rest davon abwarten (6 ruhige Bilder)
     const heard = rec.mode === 'main' && !riding && !rec.wait && el >= SETTINGS.REC_TAP_MS && (rec.ride || rec.phase === 'arm') && db > rec.fl + SETTINGS.LIVE_FLOOR_DB && voiceNow(buf, rec.sr, SETTINGS, rec.fl);
     if (heard && !rec.on) rec.on = el;
     if (rec.phase === 'arm' && rec.mode === 'main') {                   // sofort losgesprochen: nicht warten, bis die Sekunde Stille um ist
@@ -1270,6 +1283,7 @@ function withQuiet(x) {   // sofort losgesprochen: vorn fehlt die Stille, an der
 }
 async function finishRecording() {
   const r = rec, word = cur; teardown(); rec = null; setRecUI('busy');
+  if (r.ride) { rideNow = r.ride.phase === 'ab' ? r.ride : null; if (rideNow) rideNow.s = RAIL.end; }   // jetzt kommt das Ergebnis: beim nächsten Mal fährt er von links ein
   try {
     const used = r.chunks.filter((c) => c.ms >= r.skip), raw = new Float32Array(used.reduce((n, c) => n + c.length, 0)); let o = 0;
     for (const c of used) { raw.set(c, o); o += c.length; }
