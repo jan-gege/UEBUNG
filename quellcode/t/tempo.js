@@ -1,0 +1,10 @@
+// Tempo-Verlauf einer Fahrt: node tempo.js template datei(.f32 aus echt|wav aus e2e) -> Zeilen t s v u
+const fs=require('fs'),cp=require('child_process');const tpl=fs.readFileSync(process.argv[2],'utf8'),core=fs.readFileSync(__dirname+'/core2.js','utf8');
+const cut=(a,b)=>{const i=tpl.indexOf(a);return tpl.slice(i,tpl.indexOf(b,i));},sset=(()=>{const i=tpl.indexOf('const SETTINGS');return tpl.slice(i,tpl.indexOf('\n};',i)+3);})();
+const M=new Function('const store={get:(k,d)=>d};'+core+'\n'+(/(const|function) clamp\b/.test(core)?'':'const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));')+(/(const|function) median\b/.test(core)?'':'const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};')+sset+'\n'+cut('const RAIL = (()','let rideEl')+'\nreturn {SETTINGS,RAIL,newRide,stepRide,voiceNow,rideAmp,rideHeight};')();
+const S=M.SETTINGS;Object.assign(S,JSON.parse(process.env.SET||'{}'));if(process.argv[3]==='rail'){console.log(JSON.stringify({start:M.RAIL.start,top:M.RAIL.top,drop:M.RAIL.drop,end:M.RAIL.end}));process.exit();}
+const sr=48000,N=2048,f=process.argv[3],b=/f32$/.test(f)?fs.readFileSync(f):cp.execSync(`ffmpeg -v error -i "${f}" -ac 1 -ar ${sr} -af highpass=f=60 -f f32le -`,{maxBuffer:1e9}),x=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+(b.length>>2<<2)));
+const G=Math.pow(10,(+process.env.GAIN||0)/20);for(let i=0;i<x.length;i++)x[i]*=G;const rms=(e,n)=>{let s=0;for(let i=Math.max(0,e-n);i<e;i++)s+=x[i]*x[i];return Math.sqrt(s/n);};let pk=0;for(let i=4800;i<x.length;i+=960)pk=Math.max(pk,rms(i,4800));
+const top=0.8*pk/G,fl=Math.max(-75,20*Math.log10(pk/G)-45);const R=M.newRide(),buf=new Float32Array(N);let ps=R.s;const o=[];
+for(let k=3;k<x.length/sr*60;k++){const e=Math.floor(Math.floor(k/60/0.02+1e-6)*0.02*sr);if(e<N)continue;buf.set(x.subarray(e-N,e));const d=20*Math.log10(rms(e,1024)+1e-6),sp=d>fl+S.LIVE_FLOOR_DB,a=M.rideHeight(M.rideAmp(buf,sr),top,fl);M.stepRide(R,1/60,a,sp,!R.on&&sp&&M.voiceNow(buf,sr,S,fl),S.RIDE_VOICE_SEC);o.push([k/60,R.s-M.RAIL.start,(R.s-ps)*60,Math.min(1.3,a**0.6),R.phase]);ps=R.s;}
+fs.writeFileSync(process.env.OUT||'/dev/stdout',JSON.stringify(o));
