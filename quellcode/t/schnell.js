@@ -9,7 +9,7 @@ function mix(j) { const n = Math.round((j.sec || 9) * SR), y = new Float32Array(
   const add = (f, db, at, loop) => { const x = load(f), g = 10 ** (db / 20) / loud(x), a = Math.round(at * SR); for (let i = Math.max(0, a); i < n; i++) { const k = i - a; if (!loop && k >= x.length) break; y[i] += x[k % x.length] * g; } };
   if (j.wav) add(j.wav, j.db ?? -24, j.at || 0, j.loop); if (j.noise) add(j.noise, j.noiseDb ?? -48, -0.0, true); return y; }
 const FAKE = () => { let T = 1000; const Q = new Map(); let id = 1; performance.now = () => T; window.requestAnimationFrame = (f) => { Q.set(++id, f); return id; }; window.cancelAnimationFrame = (i) => Q.delete(i);
-  const F = window.FAKE = { x: null, t0: 0, procs: new Set(), an: new Set(), lat: 40, chunk: 20 }, SR = 48000, pos = () => Math.floor(Math.floor((T - F.t0 - F.lat) / F.chunk) * F.chunk / 1000 * SR);
+  const F = window.FAKE = { x: null, t0: 0, procs: new Set(), an: new Set(), lat: 40, chunk: 50 }, SR = 48000, pos = () => Math.floor(Math.floor((T - F.t0 - F.lat) / F.chunk) * F.chunk / 1000 * SR);
   const node = (o = {}) => Object.assign({ connect() {}, disconnect() { F.procs.delete(this); }, frequency: { value: 0 }, gain: { value: 0 } }, o);
   class AC { constructor() { this.sampleRate = SR; this.state = 'running'; this.destination = node(); } get currentTime() { return Math.max(0, pos()) / SR; } resume() { return Promise.resolve(); } createMediaStreamSource() { return node(); } createBiquadFilter() { return node(); } createGain() { return node(); }
     createAnalyser() { return node({ fftSize: 2048, getFloatTimeDomainData(b) { const e = pos(); for (let i = 0; i < b.length; i++) b[i] = F.x[e - b.length + i] || 0; } }); }

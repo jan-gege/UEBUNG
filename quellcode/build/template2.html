@@ -342,23 +342,23 @@ const SETTINGS = {
   TRACK_TOP_DROP: 0.12,        // oben: während des normal gesprochenen Rests so viel Anteil runter
   TRACK_REST_BASE_SEC: 0.15, TRACK_REST_SYL_SEC: 0.2,   // … Dauer des Rests: 0,15 s + 0,2 s je weiterer Silbe
   // Achterbahn-Ansicht: feste Schiene, nur der Wagen bewegt sich. Strecke bis zum Gipfel = deine Lautstärke (halb so laut wie der Gipfel = halbe Strecke)
-  RIDE_TOP_DB: 34,             // Gipfel = so viele dB über dem Grundrauschen, bis deine Lautstärke aus früheren Versuchen bekannt ist
+  RIDE_TOP_DB: 30,             // Gipfel = so viele dB über dem Grundrauschen, bis deine Lautstärke aus früheren Versuchen bekannt ist
   RIDE_TOP_SHARE: 0.8,         // … danach: Gipfel = so viel Anteil deiner üblichen Lautstärke am Ende der Dehnung (Mitte der letzten 5 Versuche)
   RIDE_POW: 0.6,               // Gas = Lautstärke hoch 0,6: so empfindet das Ohr Lautstärke (Stevens)
   RIDE_TIME_SEC: 1.8,          // so lange dauert die Fahrt zum Gipfel bei normalem Lauterwerden, bis deine übliche Dehnungsdauer bekannt ist (Mitte der letzten 5 Versuche) …
   RIDE_TIME_MIN: 1.2, RIDE_TIME_MAX: 3,   // … in diesen Grenzen
-  RIDE_PUSH: 0.5,              // eigener Antrieb: so viel vom Normaltempo fährt er immer, solange die Stimme klingt (0 = nur Stimme, 1 = Stimme egal)
-  RIDE_GAS: 1.4,               // so viel Normaltempo kommt bei voller Lautstärke dazu (leise fast nichts): größer = Stimme spürbarer
+  RIDE_PUSH: 0.6,              // eigener Antrieb: so viel vom Normaltempo fährt er immer, solange die Stimme klingt (0 = nur Stimme, 1 = Stimme egal)
+  RIDE_GAS: 1.0,               // so viel Normaltempo kommt bei voller Lautstärke dazu (bei halb so lauter Stimme gut die Hälfte): größer = Stimme spürbarer
   RIDE_CARRY: 0.8,             // ab 80 % des Wegs trägt ihn der Schwung auch ohne Stimme über den Gipfel, darunter rollt er zurück
-  RIDE_EASE: 8,                // so weich ändert er sein Tempo: kleiner = träger und schwerer, größer = direkter (8 = aus dem Stand in rund 0,5 s auf Tempo). Auch die Beschleunigung beginnt immer bei null
+  RIDE_EASE: 10,                // so weich ändert er sein Tempo: kleiner = träger und schwerer, größer = direkter (10 = aus dem Stand in rund 0,4 s auf Tempo). Auch die Beschleunigung beginnt immer bei null
   RIDE_WIN_SEC: 0.04, RIDE_SMOOTH_SEC: 0.06,   // Lautstärke aus den letzten 0,04 s (das Neueste zählt am meisten), danach geglättet
   // Zuhören: Was ist deine Stimme, was nur ein Geräusch? Zug und Aufnahme benutzen dieselbe Entscheidung (hearVoice). Geeicht an 128 Alltagsgeräuschen (t/schnell.js)
-  HEAR_R: 0.9, HEAR_KEEP_R: 0.75,   // so regelmäßig muss der Ton schwingen (1 = perfekt): zum Loslegen / um weiter als Stimme zu zählen. Wind, Wasser, Rascheln liegen meist darunter
-  HEAR_TOL: 0.1,               // die Tonhöhe darf von Bild zu Bild höchstens so viele Oktaven springen
-  HEAR_OVER_DB: 7,             // so viel lauter als das Raumgeräusch
-  HEAR_REL_DB: 22, HEAR_FRAMES: 4,        // höchstens so viel leiser als deine übliche Lautstärke: dann reichen 4 Bilder (0,07 s) …
-  HEAR_REL2_DB: 34, HEAR_FRAMES2: 7,      // … noch leiser: erst nach 7 Bildern (0,12 s)
-  HEAR_HOLD_SEC: 0.25,         // so lange darf die Stimme fehlen (z. B. beim „z“ in Polizei), bevor der Zug das merkt
+  HEAR_R: 0.88, HEAR_KEEP_R: 0.65,   // so regelmäßig muss der Ton schwingen (1 = perfekt): zum Loslegen / um weiter als Stimme zu zählen. In lautem Raum automatisch weniger, weil das Geräusch mitklingt. Größer = weniger Fehlstarts, aber träger
+  HEAR_TOL: 0.15,              // die Tonhöhe darf beim Loslegen von Bild zu Bild höchstens so viele Oktaven springen
+  HEAR_OVER_DB: 6,             // so viel lauter als das Raumgeräusch
+  HEAR_FRAMES: 2, HEAR_SURE: 5,     // nach 2 Bildern (0,03 s) rollt der Zug an, nach 5 (0,08 s) ist es sicher Stimme und die Aufnahme läuft
+  HEAR_REL_DB: 34,             // höchstens so viel leiser als deine übliche Lautstärke
+  HEAR_HOLD_SEC: 0.35,         // so lange darf die Stimme höchstens fehlen (z. B. beim „z“ in Polizei), bevor der Zug das merkt. Am Anfang weniger: nur so lange, wie sie schon klang
   RIDE_SPEED_TOP: 60, RIDE_SPEED_OVER: 130,   // Tempo über den Gipfel, solange du sprichst · wenn das Wort zu Ende ist
   RIDE_FALL: 760, RIDE_BACK: 400,             // Schwerkraft bei der Abfahrt · beim Zurückrollen (Bildpunkte/s²)
   RIDE_QUIET_SEC: 0.05,         // so lange still = Wort zu Ende: oben → Abfahrt, sonst zurück zum Start
@@ -515,17 +515,20 @@ function rideDt(R, ts) {   // Zeit seit dem letzten Bild in s. Safari rundet auf
   const raw = R.ts ? clamp(ts - R.ts, 1, 50) : R.per; R.ts = ts; const ok = Math.abs(raw - R.per) < 0.3 * R.per; R.per += (raw - R.per) * (ok ? 0.05 : 0.2); return (ok ? R.per : Math.min(raw, 1.25 * R.per)) / 1000;
 }
 function rideHeight(amp, top, floorDb) { const n = Math.pow(10, floorDb / 20); return Math.sqrt(Math.max(0, amp * amp - n * n)) / top; }   // Raumgeräusch abziehen, 1 = Gipfel
-const newEar = () => ({ v: [], fl: -60, on: false, at: -9, n: 0, n2: 0, hz: 0, calm: 0 });
-function hearVoice(E, buf, sr, db, sec, topDb, wait) {   // E.on = du sprichst (ab dem ersten sicheren Ton, bis E.on zurückgesetzt wird), E.at = wann zuletzt Stimme da war. topDb = deine übliche Lautstärke
+const newEar = () => ({ v: [], w: [], fl: -60, low: -66, on: false, at: -9, n: 0, hz: 0, calm: 0, tone: 0, sum: 0, sec: 0, hold: 0 });
+function hearVoice(E, buf, sr, db, sec, topDb, wait) {   // E.n = so viele Bilder schon Stimmklang, E.on = du sprichst sicher (bis E.on zurückgesetzt wird), E.at = wann zuletzt Stimme da war. topDb = deine übliche Lautstärke
   const S = SETTINGS; if (sec < S.REC_TAP_MS / 1000 || db <= -100) return;
-  const f = voiceFrame(buf, sr, S), tone = f.hz <= 500 && f.share <= S.VOICE_LOW_SHARE_DB && f.low > E.fl + S.AIR_NOISE_DB, same = E.hz && Math.abs(Math.log2(f.hz / E.hz)) < S.HEAR_TOL;
-  if (!E.on && !(wait && tone && f.r >= S.HEAR_KEEP_R)) { E.v.push(db); if (E.v.length > 240) E.v.shift(); E.fl = Math.max(percentile(E.v, 20), S.LIVE_FLOOR_MIN_DBFS); }   // Raumgeräusch = leisestes Fünftel der letzten 4 s, immer frisch gemessen
-  const clear = tone && f.r >= S.HEAR_R, top = topDb == null ? E.fl + S.RIDE_TOP_DB : topDb, over = db > E.fl + S.HEAR_OVER_DB; E.hz = tone && f.r >= S.HEAR_KEEP_R ? f.hz : 0;
-  E.calm = E.hz && over ? 0 : E.calm + 1;
-  E.n = clear && db > top - S.HEAR_REL_DB && (over || sec < 1.5 && db > top - 12) ? (E.n && same ? E.n + 1 : 1) : 0;       // sofort losgesprochen: dann gab es noch keine Stille zum Vergleichen
-  E.n2 = clear && db > top - S.HEAR_REL2_DB && over ? (E.n2 && same ? E.n2 + 1 : 1) : 0;
-  if (!E.on && !wait && (E.n >= S.HEAR_FRAMES || E.n2 >= S.HEAR_FRAMES2)) { E.on = true; E.at = sec; }
-  if (E.on && E.hz && db > E.fl + S.LIVE_FLOOR_DB) E.at = sec;
+  const f = voiceFrame(buf, sr, S), voiceLike = f.hz <= 500 && f.share <= S.VOICE_LOW_SHARE_DB; E.tone = voiceLike && f.r >= 0.75 ? E.tone + 1 : 0;
+  if (!E.on && (E.tone < 3 || E.tone > 180)) {   // Raumgeräusch = leisestes Fünftel der letzten 4 s. Klingt es nach Stimme, zählt es nicht als Raum (außer es brummt schon 3 s lang)
+    E.v.push(db); E.w.push(f.low); if (E.v.length > 240) { E.v.shift(); E.w.shift(); } E.fl = Math.max(percentile(E.v, 20), S.LIVE_FLOOR_MIN_DBFS); E.low = Math.max(percentile(E.w, 20), S.LIVE_FLOOR_MIN_DBFS - 6);
+  }
+  const need = clamp(1 - Math.pow(10, (E.low - f.low) / 10), 0.6, 1);                                                        // so sauber kann der Ton über diesem Raumgeräusch höchstens sein
+  const over = db > E.fl + S.HEAR_OVER_DB && f.low > E.low + S.AIR_NOISE_DB, loud = db > (topDb == null ? -60 : topDb - S.HEAR_REL_DB), like = voiceLike && over && f.r >= S.HEAR_KEEP_R * need;
+  const same = E.hz && Math.abs(Math.log2(f.hz / E.hz)) < S.HEAR_TOL; E.hz = like ? f.hz : 0; E.calm = like ? 0 : E.calm + 1;
+  E.n = like && loud && !wait && f.r >= S.HEAR_R * need ? (E.n && same ? E.n + 1 : 1) : 0;
+  if (!E.on && E.n >= S.HEAR_SURE) E.on = true;
+  if (E.on ? like : E.n >= S.HEAR_FRAMES) E.at = sec;
+  const dt = Math.min(0.1, sec - E.sec); E.sec = sec; E.sum = clamp(E.sum + (like ? dt : -dt / 2), 0, 1); E.hold = clamp(E.sum, 0.1, S.HEAR_HOLD_SEC);   // aussetzen darf nur, wer schon länger klingt: Klopfen, Ticken und Tropfen kommen so nicht weit
 }
 function rideAmp(buf, sr) {   // Lautstärke am Ende des Puffers. Weiches Fenster mit Schwerpunkt auf den neuesten Werten: zittert nicht mit der Stimmschwingung und hinkt kaum nach
   const n = Math.round(SETTINGS.RIDE_WIN_SEC * sr), o = buf.length - n; let s = 0, w = 0;
@@ -541,7 +544,7 @@ function stepRide(R, dt, amp, speech) {   // amp = Lautstärke (1 = deine üblic
   const still = R.quiet >= S.RIDE_QUIET_SEC;
   if (R.phase === 'hoch') { if (R.s >= RAIL.top - 60) R.phase = 'oben'; else if (still) { if (R.s - RAIL.start >= S.RIDE_CARRY * H) R.phase = 'oben'; else rideHome(R); } }
   if (R.phase === 'oben' && R.s >= RAIL.drop - 14) R.phase = 'ab';   // ab hier zieht die Schwerkraft
-  const n = Math.max(1, Math.ceil(dt * 480)), h = dt / n, w = S.RIDE_EASE, goal = R.phase === 'hoch' ? V * (S.RIDE_PUSH + S.RIDE_GAS * R.loud * R.loud) : still ? S.RIDE_SPEED_OVER : S.RIDE_SPEED_TOP;
+  const n = Math.max(1, Math.ceil(dt * 480)), h = dt / n, w = S.RIDE_EASE, goal = R.phase === 'hoch' ? V * (S.RIDE_PUSH + S.RIDE_GAS * R.loud) : still ? S.RIDE_SPEED_OVER : S.RIDE_SPEED_TOP;
   for (let i = 0; i < n; i++) {
     if (R.phase === 'hoch' || R.phase === 'oben') R.a += (w * w * (goal - R.v) - 2 * w * R.a) * h;                           // Kettenzug: weich auf das Wunschtempo
     else {
@@ -677,7 +680,7 @@ async function startRecording() {
       const was = E.on; hearVoice(E, buf, rec.sr, db, sec, rec.topDb, rec.wait);
       if (E.on && !was) { rec.on = el; rec.baseDb = E.fl + 2; rec.phase = 'speak'; rec.silenceMs = rec.voicedTotal = 0; rec.speakStart = now; if (el < 1500) rec.skip = SETTINGS.REC_TAP_MS; setRecUI('speak'); }   // früh losgesprochen: mehr vom Anfang behalten
     }
-    const voice = main && E.on && sec - E.at < SETTINGS.HEAR_HOLD_SEC;
+    const voice = main && (E.on ? sec - E.at < E.hold : E.n >= SETTINGS.HEAR_FRAMES);   // rollt schon beim ersten Stimmklang an, war es doch keine Stimme, gleich zurück
     if (live && rec.phase !== 'arm') {                                 // Live-Graph ab „Jetzt sprechen“
       if (!live.start) live.start = ctx.currentTime || 1e-9;          // Audio-Uhr: passt genau zum Analyser-Puffer
       // wie die Auswertung: Fenster ~23 ms, alle 5 ms ein Punkt (mehrere Punkte pro Bildschirm-Bild aus dem Analyser-Puffer)
@@ -704,7 +707,7 @@ async function startRecording() {
       if (rec.voiceMs >= 150) { rec.phase = 'speak'; rec.silenceMs = 0; rec.voicedTotal = rec.voiceMs; rec.speakStart = now; setRecUI('speak'); }
       else if (el > thr.arm + thr.noVoice) return cancelRecording('Keine Stimme gehört. Tippe auf „Sprechen“ und versuch es nochmal.');
     } else if (rec.phase === 'speak') {
-      const gone = main && sec - E.at > 0.4;                            // seit 0,4 s keine Stimme mehr, auch wenn es im Raum laut ist
+      const gone = main && sec - E.at > 0.5;                            // seit 0,5 s keine Stimme mehr, auch wenn es im Raum laut ist
       if (main ? sec - E.at < 0.1 : db > rec.baseDb + SETTINGS.REC_VOICE_DB) rec.voicedTotal += dtMs;
       rec.silenceMs = gone || db < rec.baseDb + SETTINGS.REC_SILENCE_DB ? rec.silenceMs + dtMs : Math.max(0, rec.silenceMs - 3 * dtMs);   // kurzes Rauschen setzt die Stille nicht ganz zurück
       if (rec.silenceMs >= thr.silence || gone && rec.voicedTotal < thr.minVoice && sec - E.at > SETTINGS.REC_FALSE_MS / 1000) {
