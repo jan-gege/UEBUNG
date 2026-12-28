@@ -114,6 +114,15 @@ function voiceNow(buf, sr, S, floorDb) {
   return ld >= floorDb + S.AIR_NOISE_DB && ld >= fd - S.VOICE_LOW_SHARE_DB && periodicity(y, y.length - W - lagMax, W, Math.floor(b.sr / S.PITCH_MAX_HZ), lagMax) >= S.VOICE_MIN_R;
 }
 
+// Ein Bild für das Zuhören: r = wie regelmäßig schwingt es (1 = reiner Ton), hz = Tonhöhe, low = Pegel unter 900 Hz, share = wie viel leiser der tiefe Anteil ist als alles
+function voiceFrame(buf, sr, S) {
+  const b = lowBand(buf, sr, S.VOICE_LOWPASS_HZ), y = b.y, a = Math.floor(b.sr / S.PITCH_MAX_HZ), z = Math.ceil(b.sr / S.PITCH_MIN_HZ), W = Math.min(Math.round(S.VOICE_WIN_SEC * b.sr), y.length - z - 30), i0 = y.length - W, k = Math.round(0.02 * b.sr), K = k * b.D;
+  let lo = 0, full = 0; for (let i = y.length - k; i < y.length; i++) lo += y[i] * y[i]; for (let i = buf.length - K; i < buf.length; i++) full += buf[i] * buf[i];
+  const c = []; let r = 0, lag = 0; for (let l = a; l <= z; l++) { let s = 0, p = 0, q = 0; for (let i = i0; i < y.length; i++) { const u = y[i], v = y[i - l]; s += u * v; p += u * u; q += v * v; } c[l] = s / Math.sqrt(p * q + 1e-20); if (c[l] > r) { r = c[l]; lag = l; } }
+  for (let l = a + 1; l < lag * 0.75; l++) if (c[l] > 0.9 * r && c[l] >= c[l - 1] && c[l] >= c[l + 1]) { lag = l; break; }   // Grundton statt Unterton
+  const low = toDb(Math.sqrt(lo / k)); return { r, hz: lag ? b.sr / lag : 0, low, share: toDb(Math.sqrt(full / K)) - low };
+}
+
 // Grundfrequenz nach dem YIN-Verfahren (de Cheveigné & Kawahara): robust gegen Oktavfehler
 function yinPitch(x, i0, sr, S) {
   const lagMin = Math.floor(sr / S.PITCH_MAX_HZ), lagMax = Math.ceil(sr / S.PITCH_MIN_HZ), W = 640;
@@ -405,7 +414,7 @@ function judge(t, word, L) {
     const late = p.slopeLate != null ? p.slopeLate : p.slope, soon = 'Du warst zu früh oben. Am Anfang länger leise bleiben, erst dann steigen.';
     if (late < L.SLOPE_FADE || (p.endRel < L.END_FADE_DB && p.slope < L.SLOPE_FADE)) items.push({ ok: false, key: 'fade', text: 'Du wirst zum Ende leiser. Andersherum: leise anfangen, dann immer weiter hoch.' });
     else if (L.SLOPE_MIN != null && late < L.SLOPE_MIN) items.push({ ok: false, key: 'flat', text: p.startRel < L.EARLY_START_DB ? soon : 'Die Lautstärke bleibt gleich. Ganz leise anfangen, dann immer lauter werden.' });
-    else if (L.HALF_MAX != null && p.half > L.HALF_MAX) items.push({ ok: false, key: 'early', text: soon });
+    else if (L.HALF_MAX != null && p.half > (L.HALF_MAX_LOUD != null && p.startRel > L.SOFT_START_DB ? L.HALF_MAX_LOUD : L.HALF_MAX)) items.push({ ok: false, key: 'early', text: soon });
     else if (L.HALF_TIP != null && p.half > L.HALF_TIP) items.push({ ok: true, key: 'loud', tip: 'Noch besser: am Anfang länger leise bleiben, dann steiler hoch.', text: 'Du wirst gleichmäßig lauter. Noch besser: am Anfang länger leise bleiben, dann steiler hoch.' });
     else items.push({ ok: true, key: 'loud', text: late >= L.SLOPE_RISING ? 'Erst langsam, dann immer steiler hoch. So soll es sein.' : 'Lautstärke steigt an.' });
   }

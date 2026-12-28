@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), path = require('path');
 (async () => { const [f, seite] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + path.resolve(f + '.wav')] }), err = [];
   const p = await (await b.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => err.push(e.message));
-  await p.addInitScript(() => { localStorage.setItem('dehn_live', 'bahn'); localStorage.setItem('dehn_top', '[0.12]'); }); await p.goto('file://' + path.resolve(seite || __dirname + '/../../index.html'));
+  await p.addInitScript(() => { localStorage.setItem('dehn_live', 'bahn'); localStorage.setItem('dehn_top2', '[0.12]'); }); await p.goto('file://' + path.resolve(seite || __dirname + '/../../index.html'));
   if (process.env.BREMSE) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.BREMSE });
   await p.evaluate(() => { window.L = []; window.M = []; const o = drawRide; drawRide = (R) => { o(R); L.push([performance.now(), R.s - RAIL.start, R.phase, $('ride').hidden || !$('screenFb').hidden]); }; }); const mark = (n) => p.evaluate((n) => { M.push([performance.now(), n]); }, n);
   await mark('Sprechen'); await p.click('#rec'); await p.waitForFunction(() => rec && rec.ride && rec.ride.s > RAIL.start + 110, null, { timeout: 15000 }); await mark('Nächstes Wort mitten in der Fahrt'); await p.click('#next');
