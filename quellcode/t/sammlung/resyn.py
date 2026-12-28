@@ -24,11 +24,21 @@ def prep(f):
     lim=min(b,vs+60); 
     c=vs+6+int(np.argmax(smooth(d,5)[vs+6:max(vs+8,lim)]))       # lautester stimmhafter Punkt der ersten 300 ms = Vokal der ersten Silbe
     if not v[max(vs,c-3):c+4].all(): return None
-    return dict(f0=f0,sp=sp,ap=ap,a=a,b=b,vs=vs,c=c,n=n)
+    # zweiter Vokal: nächster lauter stimmhafter Gipfel nach einem Tal (für „falsche Silbe gedehnt“)
+    ds=smooth(d,7); c2=None; m=c+6
+    while m<b-8 and not (ds[m]<=ds[m-1] and ds[m]<ds[m+1] and ds[m]<ds[c]-5): m+=1
+    if m<b-8:
+        k=m+int(np.argmax(np.where(v[m:b],ds[m:b],-200)))
+        if ds[k]>ds[m]+5 and ds[k]>pk-14 and v[k-3:k+4].all(): c2=k
+    return dict(f0=f0,sp=sp,ap=ap,a=a,b=b,vs=vs,c=c,c2=c2,n=n)
 # Verlauf der CD-Vorbilder (Median): lange unten, erst zum Ende steil hoch – u = Anteil der Dehnung, Ergebnis 0–1 (Amplitude)
 def bahn(u,a0,a1,q): return (a0+a1*u+(1-a0-a1)*u**q)*np.clip(u/.06,0,1)
-def build(p,kind,rng):
-    f0,sp,ap,a,b,vs,c=p['f0'],p['sp'],p['ap'],p['a'],p['b'],p['vs'],p['c']
+def build(p,kind,rng,wort=''):
+    f0,sp,ap,a,b,vs,c=p['f0'],p['sp'],p['ap'],p['a'],p['b'],p['vs'],p['c']; art=kind; c1=c
+    if kind in('other','two') and p['c2'] is None: return None
+    if kind=='consonly' and (not re.match('[lmnrwj]',wort) or c-vs<10): return None
+    if kind=='other': c=p['c2']                                       # Fehler: erst die zweite Silbe gedehnt
+    if kind=='consonly': c=vs+5                                       # Fehler: nur der Mitlaut gehalten, Vokal normal
     lead0=vs-a                                                        # stimmloser Anfang (Rahmen à 5 ms)
     D={'short':rng.uniform(.25,.4),'whole':rng.uniform(1.6,2.2)}.get(kind,rng.uniform(1.4,2.4)); nD=int(D*200)
     pre=np.arange(a,c).astype(float)
@@ -37,12 +47,17 @@ def build(p,kind,rng):
         m0=a+lead0//2; pre=np.concatenate([np.arange(a,m0),np.full(int(rng.uniform(.45,.8)*200),m0)+rng.integers(-1,2,1),np.arange(m0,c)]).astype(float)
     if kind=='good2': nD=int(nD*.5); pre=np.concatenate([np.arange(a,vs+5),np.full(nD,vs+5)+2*np.sin(np.linspace(0,7,nD)),np.arange(vs+5,c)]).astype(float)   # erst den ersten stimmhaften Laut halten, dann den Vokal
     st=np.clip(c+4*np.sin(np.linspace(0,np.pi*2*D*0.5,nD))+np.linspace(-3,3,nD),vs,b-1)
-    if kind=='whole': rest=np.linspace(c+3,b,max(2,int((b-c)*3.2)))
+    if kind=='slow': nD=8; st=st[:0]; st=np.full(nD,float(c)); q=rng.uniform(2.6,3.4); pre=np.concatenate([np.arange(a,vs),np.linspace(vs,c,max(2,int((c-vs)*q)))]).astype(float); rest=np.linspace(c,b,max(2,int((b-c)*q)))   # Fehler: alles gleichmäßig langsam, nichts gehalten
+    elif kind=='whole': rest=np.linspace(c+3,b,max(2,int((b-c)*3.2)))
+    elif kind=='two':                                                 # Fehler: erste und zweite Silbe gedehnt
+        c2=p['c2']; n2=int(rng.uniform(.6,1.)*200); rest=np.concatenate([np.arange(c+3,c2),c2+3*np.sin(np.linspace(0,6,n2)),np.arange(c2+3,b+1)]).astype(float)
     else: rest=np.arange(c+3,b+1).astype(float) if kind!='norest' else np.arange(c+3,min(b,c+7)).astype(float)
     idx=np.concatenate([pre.astype(float),st,rest]); lo=np.floor(idx).astype(int); hi=np.minimum(lo+1,p['n']-1); w=(idx-lo)[:,None]
     S=np.exp((1-w)*np.log(sp[lo]+1e-16)+w*np.log(sp[hi]+1e-16)); A=(1-w)*ap[lo]+w*ap[hi]
     base=np.median(f0[max(vs,c-4):c+5]); F=np.where((f0[lo]>0)&(f0[hi]>0),(1-w[:,0])*f0[lo]+w[:,0]*f0[hi],0.0)
-    iv=len(pre)-(c-vs) if kind!='good2' else vs-a; e=len(pre)+nD; tt=np.arange(e-iv)/200.0; T=tt[-1]
+    iv=len(pre)-(c-vs) if kind not in('good2','slow') else vs-a
+    if kind=='other': iv=len(pre)-10
+    e=len(pre)+nD; tt=np.arange(e-iv)/200.0; T=tt[-1]
     # Tonhöhe: leicht fallend, kleine natürliche Schwankung
     drift={'drift':rng.uniform(-8,-6.5)}.get(kind,rng.uniform(-2.2,0.5)); jit=smooth(rng.normal(0,0.35,len(tt)),21)
     st_=drift*np.clip(tt/T,0,1)+jit
@@ -54,7 +69,7 @@ def build(p,kind,rng):
     if kind in('hard','hardflat'): r0=rng.uniform(.015,.03); s0=rng.uniform(-6,-3) if kind=='hard' else rng.uniform(1,3); 
     else: s0=-1
     slope=rng.uniform(3.5,7); shape=None
-    if kind in('good','good2','norest','jump','tremble','drift','break','short','air','whole','leadlong'): shape=bahn(tt/T,rng.uniform(.08,.22),rng.uniform(.1,.3),rng.uniform(3,6))
+    if kind in('good','good2','norest','jump','tremble','drift','break','short','air','whole','leadlong','other','consonly','two','slow'): shape=bahn(tt/T,rng.uniform(.08,.22),rng.uniform(.1,.3),rng.uniform(3,6))
     if kind=='linear': shape=np.clip(.06+.94*tt/T,0,1)               # gleichmäßige Steigung
     if kind=='early': shape=np.clip(.06+.86*tt/(T*rng.uniform(.2,.35)),0,.92)+.08*tt/T   # sofort hoch, dann nur noch geradeaus
     if kind=='flat': slope=rng.uniform(-.5,1)
@@ -70,7 +85,7 @@ def build(p,kind,rng):
     tgt=tgt+smooth(rng.normal(0,.6,len(tt)),15)
     g=np.zeros(len(idx)); ref=np.median(L[e-20:e]); g[iv:e]=tgt-(L[iv:e]-ref); 
     un=iv; 
-    pr=np.arange(len(rest)); rl=ref+(-2 if kind!='whole' else 0); mx=L[e:].max(); gr=rl-mx; g[:iv]=gr                                                  # stimmloser Anfang so laut wie im normal gesprochenen Wort
+    pr=np.arange(len(rest)); rl=ref+(-2 if kind not in('whole','slow') else 0); mx=L[e:].max(); gr=rl-mx; g[:iv]=gr                                                  # stimmloser Anfang so laut wie im normal gesprochenen Wort
     g[e:]=gr+(tgt[-1]-gr)*np.exp(-pr/6.0)
     if kind=='norest': g[e-16:]+=np.linspace(0,-40,len(g)-(e-16))
     S=S*10**(g/10)[:,None]
@@ -83,7 +98,7 @@ def build(p,kind,rng):
     y=np.concatenate([lead,y,np.zeros(int(.8*SR))])
     pk=np.abs(y).max(); y=y/pk*.5; snr=rng.uniform(32,46); nl=.5/3.5*10**(-snr/20); nn=np.cumsum(rng.normal(0,1,len(y))); nn=nn-smooth(nn,41); nn/=nn.std()
     y=y+nl*(.6*nn+.6*rng.normal(0,1,len(y))); return y.astype(np.float32),[float(D),.9+iv/200,.9+e/200]          # Dehnung (s), wahrer Beginn der Stimme, wahres Ende der Dehnung
-KINDS=['good','good2','linear','early','leadlong','norest','hard','hardflat','flat','fade','jump','drift','tremble','break','short','air','whole']
+KINDS=os.environ['ARTEN'].split(',') if 'ARTEN' in os.environ else ['good','good2','linear','early','leadlong','norest','hard','hardflat','flat','fade','jump','drift','tremble','break','short','air','whole','slow','two','other','consonly']
 def job(f):
     r=[]; nm=re.sub(r'^LL-Q188_\(deu\)-','',os.path.basename(f)[:-4]); 
     try: p=prep(f)
@@ -91,7 +106,7 @@ def job(f):
     if p is None: return r
     import zlib; rng=np.random.default_rng(zlib.crc32(nm.encode()))
     for k in KINDS:
-        try: y,D=build(p,k,rng)
+        try: y,D=build(p,k,rng,nm)
         except Exception as e: continue
         fn=f'{k}__{nm}'; y.tofile(f'{OUT}/{fn}.f32'); r.append([fn,k,nm,D])
     x=load(f); x=np.concatenate([np.zeros(int(.9*SR)),x/np.abs(x).max()*.5,np.zeros(int(.6*SR))]); x=(x+rng.normal(0,.0012,len(x))).astype(np.float32); x.tofile(f'{OUT}/normal__{nm}.f32'); r.append(['normal__'+nm,'normal',nm,[0,.9+p['vs']/200,0]]); return r

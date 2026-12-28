@@ -353,10 +353,46 @@ function analyzeTake(x, sr, S, ref, syl, lead) {   // lead: Wort beginnt stimmlo
       const hfr = new Float32Array(n), lfr = new Float32Array(n);
       for (let i = 0; i < n; i++) { let tot = 1e-20, hf = 0, lf = 0; for (let b = 0; b < NB; b++) { const p = fr.bands[i * NB + b]; tot += p; if (b >= 12) hf += p; if (b <= 6) lf += p; } hfr[i] = hf / tot; lfr[i] = lf / tot; }
       return { env, voiced, hfr, lfr, dt: fr.dt, t0: fr.t0, n }; })(),
+    parts: heldParts(fr, noise, voiced, S, iVoice >= 0 ? iVoice : iOn, iOff),
     valid: true, ...base, A, Amax, dt: fr.dt, t0: fr.t0, n, tOn: tOf(iOn), tOff: tOf(iOff), tSlowEnd: tOf(iSlowEnd),
     voiced: tOf(iOff) - tOf(iOn), tStart: tOf(iStartV), slowDur: Math.max(0, tOf(iSlowEnd) - tOf(iStartV)), restDur: tOf(iOff) - tOf(iSlowEnd), restFlux, slowFlux,
     medFlux: median(flux.subarray(iOn, iOff + 1)), breaks, slowRuns, nLong: longRuns.length, rise: Math.max(fr.dt, tOf(i90) - tOf(i10)), t10: tOf(i10), t90: tOf(i90), i10, i90, overshoot, profile, airDur, tVoice, tAir, inhaleDur, tInhale, tGrip, gripDb, gripLead, onset, tailFlux, tailLen,
   };
+}
+
+// Zerlegt das Wort ab der Stimme in gleichbleibende Klänge: Wo wechselt der Laut (m → a), wie lange wird jeder gehalten?
+// Wechsel = Klangfarbe kurz davor und kurz danach unterscheiden sich deutlich. up = Um wie viel dB wird dabei der mittlere Bereich (600–3000 Hz) lauter: Mitlaut → Vokal nach oben, Vokal → Mitlaut nach unten
+function heldParts(fr, noise, voiced, S, i0, i1) {
+  const F = (s) => Math.round(s / fr.dt), a = F(S.PART_NEAR_SEC), b = F(S.PART_FAR_SEC), n = fr.n, cum = new Float64Array((n + 1) * NB), mid = new Float64Array(n + 1), low = new Float64Array(n + 1), all = new Float64Array(n + 1), sm = new Float64Array(NB), B = fr.bands;
+  const nz = Array.from({ length: NB }, (_, q) => S.PART_NOISE * (0.5 * noise[Math.max(0, q - 1)] + noise[q] + 0.5 * noise[Math.min(NB - 1, q + 1)]) + 1e-14);
+  for (let i = 0; i < n; i++) {   // Bänder verschmiert (Tonhöhe zählt kaum, nur die Klangfarbe), Raumgeräusch als Untergrenze, Lautstärke abgezogen
+    let m = 0; for (let q = 0; q < NB; q++) { sm[q] = 10 * Math.log10(Math.max(nz[q], 0.5 * B[i * NB + Math.max(0, q - 1)] + B[i * NB + q] + 0.5 * B[i * NB + Math.min(NB - 1, q + 1)])); m += sm[q] / NB; }
+    for (let q = 0; q < NB; q++) cum[(i + 1) * NB + q] = cum[i * NB + q] + sm[q] - m;
+    let u = 0, d = 0; for (let q = 0; q <= 11; q++) { const p = Math.max(1e-12, B[i * NB + q] - noise[q]); if (q >= 6) u += p; else d += p; } mid[i] = 10 * Math.log10(u); low[i] = 10 * Math.log10(d); all[i] = 20 * Math.log10(fr.rms[i] + 1e-9);
+  }
+  const dist = (p0, p1, q0, q1) => { let d = 0; for (let k = 0; k < NB; k++) { const v = (cum[q1 * NB + k] - cum[q0 * NB + k]) / (q1 - q0) - (cum[p1 * NB + k] - cum[p0 * NB + k]) / (p1 - p0); d += v * v; } return Math.sqrt(d / NB); };
+  const nov = new Float32Array(n); for (let i = i0 + a + 2; i <= i1 - a - 2; i++) nov[i] = dist(Math.max(i0, i - b), i - a, i + a, Math.min(i1 + 1, i + b));
+  const cut = [], w = F(0.05); for (let i = i0; i <= i1; i++) { if (nov[i] < S.PART_CHANGE_DB) continue; let top = true; for (let k = Math.max(i0, i - w); k <= Math.min(i1, i + w); k++) if (nov[k] > nov[i] || (nov[k] === nov[i] && k < i)) { top = false; break; } if (top) cut.push(i); }
+  // Gleicher Laut? Nachbarn mit fast gleicher Klangfarbe wieder zusammenlegen (Zittern der Stimme ist kein neuer Laut), das ähnlichste Paar zuerst
+  const e = [i0, ...cut, i1 + 1]; for (;;) { let best = S.PART_SAME_DB, at = -1; for (let k = 1; k + 1 < e.length; k++) { const d = dist(e[k - 1], e[k], e[k], e[k + 1]); if (d < best) { best = d; at = k; } } if (at < 0) break; e.splice(at, 1); }
+  const lvl = (p, q, x = mid) => { const v = []; for (let i = Math.max(i0, p); i <= Math.min(i1, q); i++) v.push(x[i]); return v.length ? median(v) : 0; };
+  const out = []; for (let k = 0; k + 1 < e.length; k++) out.push({ t0: fr.t0 + e[k] * fr.dt, t1: fr.t0 + (e[k + 1] - 1) * fr.dt, dur: (e[k + 1] - e[k]) * fr.dt, lev: lvl(e[k], e[k + 1], all), lev0: lvl(e[k], Math.min(e[k + 1], e[k] + F(0.15)), all), voi: lvl(e[k], e[k + 1], voiced), dark: lvl(e[k], e[k + 1], low) - lvl(e[k], e[k + 1]), nov: k + 2 < e.length ? +nov[e[k + 1]].toFixed(1) : 0, up: k + 2 < e.length ? lvl(e[k + 1] + a, e[k + 1] + b) - lvl(e[k + 1] - b, e[k + 1] - a) : 0 });
+  return out;
+}
+
+// Was davon war gedehnt? Vergleicht die Klänge aus heldParts mit dem Wort: vo = wordVoice(text). hold = so lange die richtige Stelle (stimmhafter Mitlaut + Vokal),
+// late = Zeit davor, wenn dort schon normal laut gesprochen wurde (dann wurde erst später im Wort gedehnt; ein leiser, weicher Anfang ist keine eigene Stelle), next = längster stimmhafter Laut danach, rest = Zeit bis zum Ende des Worts, consOnly = nur der Mitlaut gehalten
+function heldWhat(parts, vo, L) {
+  const p = (parts || []).filter((q) => q.dur >= 0.045); if (!p.length || !vo) return null;
+  const long = L.PART_LONG_SEC; let m = 0; p.forEach((q, i) => { if (q.dur > p[m].dur) m = i; });
+  let f = p.findIndex((q) => q.dur >= Math.min(long, p[m].dur)); const before = p.slice(0, f), sum = (a) => a.reduce((s, q) => s + q.dur, 0);
+  const late = sum(before) >= L.LATE_SEC && before.length >= vo.nC + 1 && Math.max(...before.map((q) => q.lev)) >= p[f].lev0 ? sum(before) : 0; let e = m;            // e = letzter Klang, der noch zur richtigen Stelle gehört
+  if (vo.nC && f === m && sum(before) < 0.2) { let up = 0, gap = 0; for (let j = m + 1; j < p.length && j <= m + 3; j++) { up += p[j - 1].up; if (p[j].dur >= long) { if (up >= 1 && gap <= 0.26) e = j; break; } gap += p[j].dur; } }   // Mitlaut lang, danach der Vokal lang: genau richtig
+  let consOnly = false; if (vo.nC && e === m && sum(p.slice(0, m)) < 0.15) { let up = 0; for (let j = m + 1; j < p.length && j <= m + (/^[iuü]/i.test(vo.vow) ? 1 : 2) && p[j].dur < long; j++) { up += p[j - 1].up; if (p[j].voi && up >= 5 && p[m].dark - p[j].dark >= 5) consOnly = true; } }   // gleich danach wird es viel heller und lauter: Das war erst der Vokal, gehalten war nur der Mitlaut
+  if (vo.glide && e + 1 < p.length) e++;                                                                          // ei, au, er: der zweite Teil gehört dazu
+  const top = Math.max(...p.map((q) => q.lev)); let z = p.length - 1; while (z > e && (p[z].lev < top - 30 || (!p[z].voi && p[z].dur > 0.3 && p[z].lev < top - 15))) z--;   // Ausatmen oder Rauschen nach dem Wort zählt nicht zum Rest
+  const end = p[e].t1, tail = p.slice(e + 1, z + 1), after = tail.filter((q) => q.voi);
+  return { hold: end - p[late ? f : 0].t0, end, late, next: after.length ? Math.max(...after.map((q) => q.dur)) : 0, rest: sum(tail.map((q) => ({ dur: q.voi ? q.dur : Math.min(q.dur, 0.2) }))), consOnly };
 }
 
 // Bewertung: vergleicht die Messung mit den Grenzwerten (LIMITS, aus den CD-Beispielen abgeleitet).
@@ -375,7 +411,7 @@ function judge(t, word, L) {
     const m = { quiet: 'Zu leise oder zu viel Rauschen → näher ans Mikrofon, etwas lauter sprechen.', novoice: 'Keine Stimme erkannt → nochmal versuchen.', short: 'Aufnahme zu kurz → nochmal versuchen.' };
     return { pass: false, fatal: true, level: 'nochmal', lo, hi, items: [{ ok: false, text: m[t.reason] || m.short }] };
   }
-  let whole = false;
+  let whole = false; const wh = L.PART_LONG_SEC != null ? heldWhat(t.parts, vo, L) : null;   // was genau gedehnt wurde
   // 0. Stimmloser Anfang (P, Sch, H …): kurz und normal sprechen, gedehnt wird erst ab der Stimme
   if (voiceless && t.airDur != null) {
     if (L.LEAD_MAX_SEC != null && t.airDur > L.LEAD_MAX_SEC) items.push({ ok: false, key: 'lead', text: vo.stop ? `Nach dem „${vo.pre}“ kam zu lange Luft. „${vo.pre}“ kurz und normal, dann leise das ${H} ansetzen.` : `„${vo.pre}“ war gedehnt. Stimmlose Laute kurz und normal sprechen, erst ab dem ${H} dehnen.` });
@@ -384,18 +420,24 @@ function judge(t, word, L) {
   // 1. Dehnung der ersten Silbe: Länge
   // Rest gesprochen? Entscheidend ist ein schneller Klangwechsel am Ende, nicht die Dauer (zügig gesprochene Silben sind nur 0,1–0,2 s lang)
   const restMissing = N >= 2 && ((t.tailLen < L.REST_TAIL_MIN_SEC && t.restDur < L.REST_MIN_SEC && t.tailFlux < L.REST_TAIL_FLUX) || (t.restFlux != null && t.restFlux < L.REST_FLUX_MIN && t.restDur > 0.3));
+  const len = wh ? Math.min(t.slowDur, wh.hold) : t.slowDur;
   if (N >= 2 && (t.slowDur > hi || (t.slowDur > L.WHOLE_WORD_SEC && restMissing))) { whole = true; items.push({ ok: false, key: 'whole', text: 'Das ganze Wort war gedehnt. Oben angekommen normal zu Ende sprechen.' }); }
-  else if (t.slowDur < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Das war fast normales Tempo. ${ab} deutlich länger ziehen.` });
-  else if (L.SHORT_HINT && t.slowDur < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz. ${ab} noch ein bisschen länger ziehen.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
+  else if (wh && !wh.late && N >= 2 && wh.next >= L.NEXT_WHOLE_SEC) { whole = true; items.push({ ok: false, key: 'whole', text: `Nicht nur ${H} war gedehnt, auch danach noch. Nur ${H} dehnen, den Rest normal sprechen.` }); }
+  else if (len < lo * L.TOO_FAST_FRACTION) items.push({ ok: false, key: 'fast', text: `Das war fast normales Tempo. ${ab} deutlich länger ziehen.` });
+  else if (L.SHORT_HINT && len < (L.SHORT_MIN_SEC != null ? Math.min(L.SHORT_MIN_SEC, lo) : lo)) items.push({ ok: false, key: 'short', text: `Etwas kurz. ${ab} noch ein bisschen länger ziehen.` });   // nur „Fast“: die genaue Dauer ist nicht entscheidend, weich zählt
   else if (t.slowDur > hi) items.push({ ok: false, key: 'long', text: `Zu lang gezogen. ${N >= 2 ? 'Früher oben ankommen und normal zu Ende sprechen' : 'Früher zum Ende kommen'}.` });
   else items.push({ ok: true, key: 'dur', text: 'Die Länge passt.' });
+  // Richtige Stelle? Erst der stimmhafte Mitlaut (wenn da), dann der Vokal
+  if (wh && wh.late) items.push({ ok: false, key: 'place', text: `Gedehnt war erst eine spätere Stelle. Gleich ${H} dehnen, dann normal weiter.` });
+  else if (wh && wh.consOnly) items.push({ ok: false, key: 'vowel', text: `Nur das „${vo.cons}“ war gedehnt. Weiter in das „${vo.vow}“ gehen und auch das dehnen.` });
+  else if (wh && !whole && H && !items.some((i) => i.key === 'fast')) items.push({ ok: true, key: 'place', text: `${H} gedehnt, wie markiert.` });
   // (Prüfung „Mundbewegung zu zackig“ entfernt: zu unzuverlässig)
   // 3. Rest des Wortes (nur bei mehrsilbigen Wörtern): normal schnell
   if (N >= 2 && !whole) {
-    const per = t.restDur / (N - 1), slowRest = per > L.REST_SYL_MAX_SEC || (t.restDur > L.REST_BASE_SEC + L.REST_PER_SYL_SEC * (N - 1) && t.restFlux != null && t.restFlux < L.REST_SLOW_FLUX);
+    const rd = wh ? Math.min(t.restDur, wh.rest + 0.1) : t.restDur, per = rd / (N - 1), slowRest = per > L.REST_SYL_MAX_SEC || (rd > L.REST_BASE_SEC + L.REST_PER_SYL_SEC * (N - 1) && t.restFlux != null && t.restFlux < L.REST_SLOW_FLUX);
     if (restMissing) items.push({ ok: false, key: 'rest', text: 'Der Rest fehlt oder war auch gedehnt. Oben angekommen das Wort normal zu Ende sprechen.' });
-    else if (slowRest) items.push({ ok: false, key: 'restslow', text: 'Der Rest war zu langsam. Oben angekommen normal schnell zu Ende sprechen.' });
-    else items.push({ ok: true, key: 'rest', text: 'Der Rest war normal gesprochen.' });
+    else if (slowRest || (wh && !wh.late && (wh.next >= L.NEXT_LONG_SEC || wh.rest > Math.max(L.REST_SLOW_BASE + L.REST_SLOW_PER * vo.nRest, ref ? ref.voiced - ref.slowDur + 0.15 : 0)))) items.push({ ok: false, key: 'restslow', text: `Der Rest war zu langsam. ${H ? `Nur ${H} dehnen, dann` : 'Oben angekommen'} normal schnell zu Ende sprechen.` });
+    else items.push({ ok: true, key: 'rest', text: 'Der Rest war normal gesprochen.', tip: wh && L.REST_TIP_BASE != null && wh.rest > L.REST_TIP_BASE + L.REST_SLOW_PER * vo.nRest ? `Noch besser: nach ${H} den Rest etwas zügiger sprechen.` : '' });
   }
   // 4. Pause mitten im Wort
   const brk = t.breaks.filter((b) => b[1] - b[0] >= L.BREAK_FAIL_SEC);
@@ -438,7 +480,7 @@ function judge(t, word, L) {
   // 8. Einatmen hörbar (direkt vor dem Wort; wie der Luft-Check nur bei Wörtern mit Vokal/stimmhaftem Anfang, sonst ist Rauschen davor ein Mitlaut)
   if (L.INHALE_HINT && word.airCheck && !voiceless && t.inhaleDur != null && t.inhaleDur >= L.INHALE_HINT_MIN_SEC)
     items.push({ ok: false, key: 'inhale', text: 'Das Einatmen war hörbar. Ruhig und leise einatmen, dann weich einsetzen.' });
-  const MAJOR = ['fast', 'whole', 'rest', 'break', 'hard', 'voicebreak'];
+  const MAJOR = ['fast', 'whole', 'place', 'rest', 'break', 'hard', 'voicebreak'];
   items.forEach((i) => { if (!i.ok) i.sev = MAJOR.includes(i.key) ? 'major' : 'minor'; });
   const bad = items.filter((i) => !i.ok), level = !bad.length ? 'gut' : bad.some((i) => i.sev === 'major') ? 'nochmal' : 'fast';
   bad.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'major' ? -1 : 1));
@@ -446,14 +488,19 @@ function judge(t, word, L) {
 }
 
 // Ab welchem Buchstaben wird gedehnt? Erst ab dem ersten stimmhaften Laut, den man halten kann (Kehlkopf schwingt).
-// pre = alles davor, normal gesprochen (P in Polizei, Sch in Schnecke, B in Berlin), hold = erster gedehnter Laut (o, n, e),
+// pre = alles davor, normal gesprochen (P in Polizei, Sch in Schnecke, B in Berlin), hold = gedehnte Stelle: stimmhafte Mitlaute und der Vokal danach (o, ne, er; Ma in Mama),
+// cons/vow = ihre beiden Teile, nC = Zahl der Mitlaute darin, glide = der Vokal wandert (ei, au, er), nRest = Laute danach,
 // voiceless = der Anfang ist stimmlos (p, t, k, f, s vor Mitlaut, sch, ch, h, z …)
 function wordVoice(text) {
   const p = wordPhones(text); if (!p.length) return { pre: '', hold: text, voiceless: false };
   let k = 0, pre = ''; while (k < p.length - 1 && 'PFHB'.includes(p[k].c)) pre += p[k++].g;
   if (/^qu/i.test(text) && p[1] && p[2]) { pre = p[0].g + p[1].g; k = 2; }            // Qualle: das „u“ klingt wie ein kurzes w und gehört noch zum Anfang
-  let hold = p[k].g; if (/h$/i.test(hold) && /^[aeiouäöüy]/i.test(text.slice((pre + hold).length))) hold = hold.slice(0, -1);   // Uhu: „U“, nicht „Uh“
-  return { pre, hold, voiceless: 'PFH'.includes(p[0].c), stop: p.slice(0, k).every((x) => x.c === 'P') || /^qu/i.test(text) };   // stop: Anfang nur aus Verschlusslauten (kann man nicht dehnen, höchstens hauchen)
+  let v = k; while (v < p.length - 1 && 'NLRZ'.includes(p[v].c)) v++; if (p[v].c !== 'V') v = k;                        // Vokal nach den stimmhaften Mitlauten
+  const cons = p.slice(k, v).map((x) => x.g).join(''); let vow = p[v].g, e = v + 1;
+  if (e < p.length && p[e].c === 'V' && /^r/i.test(p[e].g)) vow += p[e++].g;                                             // Ber-lin: das r klingt hier wie ein Vokal
+  if (/h$/i.test(vow) && /^[aeiouäöüy]/i.test(text.slice((pre + cons + vow).length))) vow = vow.slice(0, -1);            // Uhu: „U“, nicht „Uh“
+  const glide = e - v > 1 || /^(ei|ai|au|eu|äu|ey|ay|oi)/i.test(vow);
+  return { pre, hold: cons + vow, cons, vow, nC: v - k, glide, nRest: p.length - e, voiceless: 'PFH'.includes(p[0].c), stop: p.slice(0, k).every((x) => x.c === 'P') || /^qu/i.test(text) };   // stop: Anfang nur aus Verschlusslauten (kann man nicht dehnen, höchstens hauchen)
 }
 // Beginnt das Wort mit b, d, g direkt vor einem Vokal (Ba-, Do-)? Dann springt die Lautstärke von Natur aus. (Bei P, T, K wird erst ab der Stimme gemessen.)
 function stopStart(text) { const p = wordPhones(text); return p.length > 1 && p[0].c === 'B' && p[1].c === 'V'; }

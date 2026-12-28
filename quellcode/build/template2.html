@@ -269,6 +269,12 @@ const LIMITS = {
   REST_MIN_SEC: 0.2,        // … Rest insgesamt kürzer als so viele s …
   REST_TAIL_FLUX: 125,      // … und Klangänderung am Ende unter so vielen dB/s          [ohne Rest: 95 % unter 104; mit Rest: 95 % über 129]
   REST_FLUX_MIN: 45,        // oder: Rest vorhanden, aber fast ohne Klangänderung (dB/s) = auch gedehnt
+  // Welche Stelle war gedehnt? Klänge aus heldParts   [Testsammlung: gute Versuche → danach kein Laut über 0,22 s, zwei gedehnte Silben → ab 0,42 s]
+  PART_LONG_SEC: 0.35,      // ab hier gilt ein Laut als gehalten (null = diese ganze Prüfung aus)
+  LATE_SEC: 0.28,           // so viel normal Gesprochenes vor der Dehnung = falsche Stelle gedehnt
+  NEXT_LONG_SEC: 0.38,      // ein späterer Laut so lang = Rest zu langsam („Fast“) …
+  NEXT_WHOLE_SEC: 0.6,      // … so lang = auch gedehnt („Nochmal“)
+  REST_SLOW_BASE: 0.45, REST_SLOW_PER: 0.08, REST_TIP_BASE: 0.3,   // Rest höchstens 0,45 s + 0,08 s je Laut, ab 0,3 s + 0,08 s je Laut „Gut“ mit Tipp   [CD „Berlin“: 0,68–0,82 s, dort zählt die eigene Vorlage]
   REST_SYL_MAX_SEC: 0.9,    // Rest zu langsam: länger als so viele s pro Silbe …
   REST_BASE_SEC: 0.8, REST_PER_SYL_SEC: 0.22,   // … oder länger als 0,8 s + 0,22 s je weiterer Silbe …   [CD „Berlin“: Rest 0,68–0,82 s]
   REST_SLOW_FLUX: 90,       // … und dabei träge im Klang (dB/s)
@@ -281,10 +287,10 @@ const LIMITS = {
   START_HARD_DB: 3.5,       // Anfang so viel lauter als die Mitte = hart/gepresst      [CD: größter Wert +3,0 (Milch), sonst höchstens −0,6]
   END_FADE_DB: -3,          // Ende so viel leiser als die Mitte …                         [CD: kleinster Wert +1,3]
   SLOPE_FADE: -2,           // … und der Verlauf fällt um mehr als so viele dB pro s       [CD: kleinster Wert +2,8]
-  SLOPE_MIN: 1.2,           // Lautstärke muss nach dem Einsatz mindestens so viel pro s ansteigen (null = nicht prüfen; bis 27.12. 1,8)   [CD: kleinster Wert 3,2]
+  SLOPE_MIN: 1.5,           // Lautstärke muss nach dem Einsatz mindestens so viel pro s ansteigen (null = nicht prüfen; bis 27.12. 1,8)   [CD: kleinster Wert 3,2]
   // Form der Achterbahn: Höhe (Anteil der Spitze) nach der halben Dehnung. Lange unten bleiben = kleiner Wert   [CD: im Mittel 0,34, größter Wert 0,67; gleichmäßige Steigung ca. 0,6]
   HALF_TIP: 0.55,           // darüber: „Gut“, aber Tipp „am Anfang länger leise bleiben“ (null = kein Tipp)
-  HALF_MAX: 0.86,           // darüber: „zu früh oben“ („Fast“; null = nicht prüfen; bis 27.12. 0,7: da fiel schon ein gleichmäßiger Anstieg um 6 dB durch)
+  HALF_MAX: 0.8,           // darüber: „zu früh oben“ („Fast“; null = nicht prüfen; bis 27.12. 0,7: da fiel schon ein gleichmäßiger Anstieg um 6 dB durch)
   HALF_MAX_LOUD: 0.7, SOFT_START_DB: -2.2,   // war der Anfang nicht mindestens so viel leiser als die Mitte (kein weicher Einsatz), gilt diese strengere Grenze
   EARLY_START_DB: -3,       // bleibt gleich laut, fing aber so viel leiser an = auch „zu früh oben“
   SLOPE_RISING: 3.0,        // ab so viel Anstieg wird „steigt sanft an“ gelobt
@@ -306,7 +312,8 @@ const LIMITS = {
 };
 // Nachsichtigere Stufe („normal“): überschreibt einzelne Werte von oben
 const LIMITS_NORMAL = { SLOW_MIN: 0.8, SLOW_MAX: 5.0, ABS_MAX_SEC: 5.0, TOO_FAST_FRACTION: 0.5, SHORT_HINT: false, START_HARD_DB: 7, SLOPE_MIN: null, SLOPE_RISING: 1.5, ONSET_FULL_DB: null, ONSET_HARD_DB: 2,
-  PITCH_STEPS_MAX: 1, PITCH_WOBBLE_MAX: 0.3, PITCH_DRIFT_MIN_ST: -8, VOICE_BREAK_MAX_SEC: 0.35, ROUGH_MAX: 1.2, HALF_TIP: null, HALF_MAX: null, LEAD_MAX_SEC: 0.6, AIR_MIN_SEC: 0.35, AIR_EXTRA_SEC: 0.25, INHALE_HINT: false };
+  PITCH_STEPS_MAX: 1, PITCH_WOBBLE_MAX: 0.3, PITCH_DRIFT_MIN_ST: -8, VOICE_BREAK_MAX_SEC: 0.35, ROUGH_MAX: 1.2, HALF_TIP: null, HALF_MAX: null, LEAD_MAX_SEC: 0.6, AIR_MIN_SEC: 0.35, AIR_EXTRA_SEC: 0.25, INHALE_HINT: false,
+  LATE_SEC: 0.45, NEXT_LONG_SEC: 0.6, NEXT_WHOLE_SEC: 0.9, REST_SLOW_BASE: 0.9, REST_SLOW_PER: 0.12 };
 const LIMITS_STRICT = Object.assign({}, LIMITS);   // Sicherungskopie der strengen Werte
 function applyStrictness(mode) { Object.assign(LIMITS, LIMITS_STRICT, mode === 'normal' ? LIMITS_NORMAL : {}); }
 
@@ -318,6 +325,7 @@ const SETTINGS = {
   BREAK_SEC: 0.2, BREAK_ABOVE_FLOOR_DB: 3,
   ONSET_SPAN_SEC: 0.1, ONSET_RANGE_DB: 20, ONSET_WINDOW_SEC: 0.5,   // Einsatz: steilster Anstieg über 0,1 s, nur die oberen 20 dB, in der ersten 0,5 s der Stimme
   SLOPE_SKIP_SEC: 0.35,        // „Lauter werden“ erst so viele s nach dem Einsatz messen (sonst zählt der weiche Einsatz schon als Anstieg)
+  PART_NEAR_SEC: 0.02, PART_FAR_SEC: 0.09, PART_CHANGE_DB: 5, PART_SAME_DB: 4, PART_NOISE: 0.3,   // Lautwechsel: Klangfarbe 0,02–0,09 s davor und danach unterscheiden sich um so viele dB · Nachbarn ähnlicher als so viele dB = derselbe Laut · Raumgeräusch-Untergrenze
   TAIL_SEC: 0.8, TAIL_RANGE_DB: 15, TAIL_EDGE_FLUX: 115,   // Rest des Wortes: schnellen Klangwechsel (dB/s) in den letzten 0,8 s suchen
   BREAK_SKIP_SEC: 0.5,         // Stimmaussetzer erst so viele s nach dem Beginn prüfen (davor: natürlich stimmloses „r“ in Fra, Pro, Dra)
   BREAK_ISLAND_SEC: 0.06, BREAK_R_FRACTION: 0.8,   // Stimmaussetzer: Stimmhaftigkeit unter 80 % des üblichen Werts; Inseln unter 60 ms zählen nicht als Stimme
@@ -434,13 +442,13 @@ function renderWord() {
   const w = $('word'); w.textContent = '';
   cur.parts.forEach((p, i) => {
     if (i) { const s = document.createElement('span'); if (showSyl) { s.className = 'sep'; s.textContent = '·'; w.append(s, document.createElement('wbr')); } else w.append('\u00AD'); }   // nur an Silbengrenzen umbrechen
-    const v = cur.voice, k = v.pre.length, h = v.hold.length;            // blau = ab hier dehnen (erster stimmhafter Laut), davor normal sprechen
+    const v = cur.voice, k = v.pre.length, h = v.hold.length;            // blau = genau das dehnen (stimmhafter Mitlaut + Vokal), alles davor und danach normal sprechen
     if (i === 0 && p.slice(0, k + h) === v.pre + v.hold) { const f = document.createElement('span'); f.className = 'first'; f.textContent = v.hold; w.append(v.pre, f, p.slice(k + h)); }
     else w.append(p);
   });
   const n = cur.text.length + (showSyl ? (cur.syl - 1) * 0.6 : 0);     // Schriftgröße so, dass das Wort möglichst in eine Zeile passt
   w.style.fontSize = clamp(Math.min(window.innerWidth, 520) * 0.9 / (n * 0.6), 34, 76) + 'px';
-  const v = cur.voice; $('hint').textContent = !showSyl ? '' : (v.pre ? `„${v.pre}“ ${v.voiceless ? 'normal' : 'kurz'}, ab „${v.hold}“ dehnen` : `Ab „${v.hold}“ dehnen`) + (cur.syl > 1 ? ', Rest normal.' : '.');
+  const v = cur.voice; $('hint').textContent = !showSyl ? '' : (v.pre ? `„${v.pre}“ ${v.voiceless ? 'normal' : 'kurz'}, dann „${v.hold}“ dehnen` : `„${v.hold}“ dehnen`) + (v.nRest ? ', Rest normal.' : '.');
   $('sylBtn').classList.toggle('on', showSyl); setStatus(''); $('airBtn').classList.toggle('on', airOn(cur)); renderBahn();
 }
 $('airBtn').addEventListener('click', () => {
@@ -594,7 +602,7 @@ function buildRide() {   // einmal zeichnen. Danach werden nur fertige Ebenen ve
   const q = (c) => $('ride').querySelector(c); rideEl = { cars: [...$('ride').querySelectorAll('.car')], link: q('.link'), jet: q('.jet'), way: q('.way'), wayIn: q('.way svg'), pre: q('.pre'), hold: q('.hold'), rest: q('.rest') };
 }
 function rideLabels(word) {   // das Wort unter der festen Strecke: P am Start, o im Anstieg, Rest oben
-  const v = word.voice, rest = word.parts.slice(1).join(''); rideEl.pre.textContent = v.pre; rideEl.hold.textContent = word.parts[0].slice(v.pre.length); rideEl.rest.textContent = rest.length > 11 ? 'Rest' : rest;
+  const v = word.voice, rest = word.text.slice(v.pre.length + v.hold.length); rideEl.pre.textContent = v.pre; rideEl.hold.textContent = v.hold; rideEl.rest.textContent = rest.length > 11 ? 'Rest' : rest;
 }
 function drawRide(R) {   // Maße in % der jeweiligen Ebene (Wagen 48 × 48, Kupplung 10 × 2,5, Szene 344 × 236): kein Nachmessen, passt bei jeder Breite
   const E = rideEl, pos = [R.s - 31, R.s].map((s) => { const a = RAIL.at(s - 7.5), b = RAIL.at(s + 7.5); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: Math.atan2(b.y - a.y, b.x - a.x) }; });
@@ -764,12 +772,12 @@ function evaluateRecording(raw, word) {
 const valuesText = (t, j) => t.valid ? `Dehnung ${fmt(t.slowDur, 2)} s` + (t.onset ? ` · Einsatz ${Math.round(t.onset.rate)} dB/s` : '') + (t.tGrip != null ? ` · Schleifpunkt nach ${fmt(t.gripLead, 2)} s` : '') + (j && j.airCheck && t.airDur != null ? ` · Luft ${fmt(t.airDur, 2)} s` : '') : 'keine auswertbare Stimme';
 
 // ---------- Rückmeldung ----------
-const TITLES = { fast: 'Zu schnell', short: 'Etwas zu kurz gedehnt', long: 'Zu lang gedehnt', whole: 'Ganzes Wort gedehnt', rest: 'Rest des Wortes fehlt',
+const TITLES = { fast: 'Zu schnell', short: 'Etwas zu kurz gedehnt', long: 'Zu lang gedehnt', whole: 'Zu viel gedehnt', place: 'Falsche Stelle gedehnt', vowel: 'Vokal nicht gedehnt', rest: 'Rest des Wortes fehlt',
   restslow: 'Rest zu langsam', break: 'Pause im Wort', hard: 'Einsatz zu hart', onset: 'Einsatz etwas plötzlich', fade: 'Wird leiser', flat: 'Kein Anstieg', early: 'Zu früh oben', lead: 'Anfang gedehnt',
   pitch: 'Tonhöhe unruhig', air: 'Luft wird knapp', voicebreak: 'Stimme setzt aus', rough: 'Lautstärke ruckelt', airstart: 'Luft vor dem Laut', inhale: 'Einatmen hörbar' };
 const LEVEL_TEXT = { gut: 'Gut ✓', fast: 'Fast', nochmal: 'Nochmal' };
 // Die Kriterien der Ergebniszeile und welche Fehler dazugehören
-const CRITERIA = [['Anfang', ['lead']], ['Einsatz', ['hard', 'onset']], ['Dauer', ['fast', 'short', 'long', 'whole']], ['Anstieg', ['fade', 'flat', 'early', 'loud']], ['Stimme', ['pitch', 'air', 'voicebreak', 'rough', 'break']], ['Rest', ['rest', 'restslow']], ['Luft', ['airstart', 'inhale']]];
+const CRITERIA = [['Anfang', ['lead']], ['Einsatz', ['hard', 'onset']], ['Stelle', ['place', 'vowel', 'whole']], ['Dauer', ['fast', 'short', 'long']], ['Anstieg', ['fade', 'flat', 'early', 'loud']], ['Stimme', ['pitch', 'air', 'voicebreak', 'rough', 'break']], ['Rest', ['rest', 'restslow']], ['Luft', ['airstart', 'inhale']]];
 let lastTry = null;                                                     // voriger Versuch: für „besser als eben“
 function showResult(t, j, audio) {
   lastResult = { t, j, word: cur, audio: audio || null };
@@ -875,6 +883,7 @@ function issueWhere(item, t, ch, word) {
     case 'air': case 'fade': return at(Math.max(t.tStart, t.tSlowEnd - 0.2), 'gegen Ende, bei');
     case 'break': { const b = t.breaks.find((x) => x[1] - x[0] >= LIMITS.BREAK_FAIL_SEC); return b ? at(b[0]) : null; }
     case 'rest': case 'restslow': return rest.length ? { idx: rest, text: `im Rest „${word.parts.slice(1).join('')}“` } : null;
+    case 'place': case 'vowel': return { idx: syl0, text: `bei „${word.voice.hold}“` };
     case 'whole': case 'word': return { idx: ch.map((_, i) => i), text: '' };
     default: return { idx: syl0, text: syl0Text };   // Dauer, flach, zackig: betrifft die gedehnte Silbe
   }

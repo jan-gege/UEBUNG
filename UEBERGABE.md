@@ -144,7 +144,9 @@ stottertherapie/
 
 - **Gleicher Filter überall (23.12.2026):** `highpass()` rechnet den 60-Hz-Hochpass der Mikrofonkette nach und läuft auch über hochgeladene Dateien und die CD-Vorlagen. Vorher waren die Vorlagen ungefiltert (tiefes Rumpeln auf der CD), dadurch wichen Einsatz-Tempo und Aussetzer vom Mikrofonweg ab.
 
-- **Ab welchem Laut (25.12.2026):** `wordVoice(text)` liefert `pre` (Anfang, der normal gesprochen wird: P, Sch, St, auch b/d/g, weil man sie nicht halten kann), `hold` (erster gedehnter Laut), `voiceless` (Anfang stimmlos), `stop` (Anfang nur aus Verschlusslauten). Für alle 369 Wörter von Hand durchgesehen.
+- **Welche Stelle gedehnt wird (28.12.2026, Wunsch des Nutzers):** der erste Vokal, und wenn direkt davor stimmhafte haltbare Laute stehen (m, n, l, r, w, j, stimmhaftes s), diese mit: [Ma]rathon, Sch·[ne]cke, F·[rau], P·[o]lizei, B·[er]lin. `wordVoice(text)` liefert `pre` (davor, normal), `hold` (gedehnte Stelle, im Wort blau und unter der Achterbahn), `cons`/`vow` (ihre Teile), `nC`, `glide` (ei, au, er: Vokal wandert), `nRest` (Laute danach), `voiceless`, `stop`. b/d/g sind stimmhaft, aber Verschlusslaute und nicht haltbar, sie bleiben in `pre`. **H ist im Deutschen stimmlos** ([h]) und bleibt auch in `pre`: H·[au]stür. Alle 369 Wörter durchgesehen.
+- **Was wirklich gedehnt war (`heldParts`, `heldWhat`, 28.12.2026):** `heldParts` zerlegt das Wort ab der Stimme in gleichbleibende Klänge. Verglichen wird die über benachbarte Bänder verschmierte Klangfarbe 0,02–0,09 s vor und nach jeder Stelle (`PART_CHANGE_DB`); fast gleiche Nachbarn werden wieder zusammengelegt (`PART_SAME_DB`), damit Zittern der Tonhöhe kein neuer Laut ist. `heldWhat` vergleicht das mit dem Wort: `hold` (Dauer der richtigen Stelle), `late` (vorher schon normal laut gesprochen = falsche Stelle), `next` (längster stimmhafter Laut danach), `rest`, `consOnly` (nur der Mitlaut gehalten: gleich danach wird es viel heller und lauter). Ausatmen nach dem Wort zählt nicht zum Rest.
+- **Nicht prüfbar:** ob ein sehr kurzer oder leiser Mitlaut vor dem Vokal lange genug war. Wer nur den Vokal dehnt („Maaa“ mit kurzem M), bekommt deshalb weiter „Gut“.
 - **Stimmbeginn bei stimmlosem Anfang (`findVoiceStart`):** Tiefpass 900 Hz, 44-ms-Fenster, periodisch (r ≥ 0,65) und tiefer Anteil höchstens 8 dB unter dem Gesamtpegel, 40 ms am Stück. Grund: Der alte Test hielt ein langes „Sch“ oder „Z“ in 21–31 % der Fälle für Stimme (jetzt 11–12 %). Wörter mit stimmhaftem Anfang nutzen weiter den alten Test.
 - Bei stimmlosem Anfang ist `airDur` die Dauer dieses Anfangs (Stille bis `LEAD_GAP_SEC` gehört dazu), Einatmen wird dann nicht gesucht, und beim Einsatz zählt alles vor der Stimme als still.
 - **Form (`profile.half`):** Höhe nach der halben Dehnung im Verhältnis zur Spitze. CD-Kurven im Mittel 0,34 (größter Wert 0,67, Bla), gleichmäßige Steigung ca. 0,6, zu früh oben über 0,8.
@@ -195,18 +197,20 @@ stottertherapie/
 | key | Bedingung | Schwere |
 |---|---|---|
 | `lead` | stimmloser Anfang länger als `LEAD_MAX_SEC` 0,4 s (in „normal“ 0,6). Text je nach `stop`: „zu lange Luft“ (P, T, K) oder „war gedehnt“ (Sch, F, Z) | minor |
-| `whole` | mehrsilbig und (slowDur > hi oder slowDur > `WHOLE_WORD_SEC` 3,0 bei fehlendem Rest) | major |
-| `fast` | slowDur < lo·`TOO_FAST_FRACTION` 0,6 (vor 03.12.2026: 0,5) | major |
+| `whole` | mehrsilbig und (ein späterer Laut ≥ `NEXT_WHOLE_SEC` 0,6 s oder slowDur > hi oder slowDur > `WHOLE_WORD_SEC` 3,0 bei fehlendem Rest) | major |
+| `place` | falsche Stelle: vor der ersten Dehnung schon ≥ `LATE_SEC` 0,28 s normal laut gesprochen | major |
+| `vowel` | `consOnly`: nur der stimmhafte Mitlaut gehalten, der Vokal nicht | minor |
+| `fast` | min(slowDur, hold) < lo·`TOO_FAST_FRACTION` 0,6 (vor 03.12.2026: 0,5) | major |
 | `short` | slowDur < min(`SHORT_MIN_SEC` 0,8; lo), nur wenn `SHORT_HINT` (seit 03.12.2026 wieder an, aber mit 0,8 s statt 1,0 s). Verlauf: 29.11. aus, weil gut prolongierte Versuche zu oft „zu kurz“ bekamen; 03.12. wieder an, weil mittelmäßige Versuche „sehr gut“ bekamen. Text „Etwas kurz gedehnt (x s). Für „Gut“ mindestens 0,8 s.“ | minor |
 | `long` | slowDur > hi | minor |
 | `rest` | mehrsilbig: (tailLen < `REST_TAIL_MIN_SEC` 0,05 s und restDur < `REST_MIN_SEC` 0,2 s und tailFlux < `REST_TAIL_FLUX` 125) oder (restFlux < 45 bei restDur > 0,3 s). Bis 23.12.2026 galt 0,25 s je Silbe; das meldete bei zügig gesprochenem Rest in über der Hälfte der Fälle falsch „Rest fehlt“. | major |
-| `restslow` | Rest pro Silbe > 0,9 s, oder Rest > 0,8 s + 0,22 s je weiterer Silbe bei restFlux < 90 | minor |
+| `restslow` | späterer Laut ≥ `NEXT_LONG_SEC` 0,38 s, oder Rest > `REST_SLOW_BASE` 0,45 s + 0,08 s je Laut (CD-Wörter: eigene Vorlage), oder Rest pro Silbe > 0,9 s, oder Rest > 0,8 s + 0,22 s je weiterer Silbe bei restFlux < 90 | minor |
 | `break` | Pause ≥ `BREAK_FAIL_SEC` 0,5 s | major |
 | `hard` | startRel > `START_HARD_DB` 3,5; oder schlagartig (Einsatz > `ONSET_RATE` 150 dB/s bzw. 110 % der eigenen Vorlage) und startRel > `ONSET_HARD_DB` 1,0. Bei b/d/g + Vokal am Anfang (`stopStart`, z. B. Ber-) zählt nur die erste Bedingung (p/t/k seit 25.12.2026 nicht mehr ausgenommen, weil dort ab der Stimme gemessen wird). | major |
 | `onset` | schlagartig und startRel > `ONSET_FULL_DB` −0,3 (in „normal“ aus) | minor |
 | `fade` | slopeLate < −2, oder endRel < −3 und slope < −2 | minor |
-| `flat` | slopeLate < `SLOPE_MIN` 1,2 dB/s (bis 27.12.: 1,8; CD min 3,2; in „normal“ aus) | minor |
-| `early` | half > `HALF_MAX` 0,86 = zu früh oben (bis 27.12.: 0,7; in „normal“ aus). War der Anfang nicht mindestens 2,2 dB leiser als die Mitte (`SOFT_START_DB`), gilt weiter 0,7 (`HALF_MAX_LOUD`). Ab `HALF_TIP` 0,55 „Gut“ mit Tipp | minor |
+| `flat` | slopeLate < `SLOPE_MIN` 1,5 dB/s (bis 27.12.: 1,8, am 28.12. kurz 1,2; CD min 3,2; in „normal“ aus) | minor |
+| `early` | half > `HALF_MAX` 0,8 = zu früh oben (bis 27.12.: 0,7, am 28.12. kurz 0,86; in „normal“ aus). War der Anfang nicht mindestens 2,2 dB leiser als die Mitte (`SOFT_START_DB`), gilt weiter 0,7 (`HALF_MAX_LOUD`). Ab `HALF_TIP` 0,55 „Gut“ mit Tipp | minor |
 | `pitch` | Sprünge > 0 oder Wackeln > 0,16 Halbtöne (vorher 0,18; CD max 0,14) | minor |
 | `air` | Tonhöhe sackt ab, drift < −4,5 Halbtöne (vorher −5,5; CD min −3,7) („Luft wird knapp“) | minor |
 | `voicebreak` | breakMax > 0,2 s | major |
@@ -375,6 +379,8 @@ for k in 0 1 2 3; do node mikrofon.js $k 4 & done; wait   # alle 15 CD-Beispiele
 | Rest fehlt / Aussetzer / Tonsprung erkannt | 73 / 88 / 92 % | 73 / 88 / 92 % |
 | ganzes Wort langsam, trotzdem „Gut“ (soll klein sein) | 54 % | 55 % |
 
+- **Stand 28.12.2026, Stellen-Prüfung** (238 andere Wörter derselben Quelle, nur mehrsilbige; neue Arten in `resyn.py`: `two`, `other`, `consonly`, `slow`). „Gut“ alt → neu: richtig gedehnt 92 → 89 % (203), zwei Silben gedehnt 43 → 10 % (136), ganzes Wort langsam 46 → 33 % (203), nur der Mitlaut gehalten 8 → 2 von 8 (nur Wörter, deren Anfangslaut im Test wirklich ein gehaltener Mitlaut war). 50 echte gehaltene Töne (VocalSet, je 3 s): keine falsche Stellen-Meldung. Mit Hall und Hauch durch die echte App (`t/schnell.js`): gute Versuche fast unverändert.
+- **Dabei gefunden:** Hörbares Ausatmen nach dem Wort gab zu Unrecht „Rest zu langsam“ (3 von 14 guten Versuchen „Gut“, jetzt 11 von 14).
 - **Schwächen:** ganzes Wort leicht verlangsamt und Absinken der Tonhöhe werden oft übersehen. Bei lauter Umgebung (22 dB Abstand) wird Luft vor der Stimme kaum noch erkannt.
 - **Grenze der Aussage:** Die Sammlung ist künstlich aus echten Stimmen gebaut und nicht von einem Logopäden beurteilt. Sie zeigt, ob die Messung stimmt, nicht, ob ein Logopäde genauso urteilt.
 - **Literatur zum Einsatz:** „Gentle onset“ bei /a/ langsamer als 52,3 dB/s (Mallard u. a. 1982, https://pubmed.ncbi.nlm.nih.gov/7120968/, nur Kurzfassung gelesen). Als Grenze hier nicht übernommen, weil auch die CD-Vorbilder schneller einsetzen (andere Messweise, Mitlaute am Anfang).
